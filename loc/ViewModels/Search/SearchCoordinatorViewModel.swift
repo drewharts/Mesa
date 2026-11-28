@@ -21,8 +21,7 @@ class SearchCoordinatorViewModel {
     private weak var userSession: UserSession?
 
     // MARK: - Constants (Computed, not stored)
-    /// Peek detent for place detail: grabber + title + meta line + the full 112pt photo strip + safe area.
-    var minSheetHeight: CGFloat { 240 }
+    var minSheetHeight: CGFloat { 250 }
     var maxSheetHeight: CGFloat { UIScreen.main.bounds.height * 0.85 }
 
     // MARK: - Initialization

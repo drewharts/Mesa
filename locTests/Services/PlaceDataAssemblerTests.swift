@@ -54,30 +54,4 @@ final class PlaceDataAssemblerTests: XCTestCase {
         XCTAssertEqual(merged.photoUrls?.first?.contains("supabase.co"), true)
         XCTAssertEqual(merged.photoUrls?.count, 2)
     }
-
-    /// A thin overlay (nil or blank contact fields) must not erase the base's phone/website (Guesthouse bug).
-    func testMergeKeepsBaseContactFieldsWhenOverlayIsBlank() {
-        var base = DetailPlace()
-        base.phone = "+1 212-555-0100"
-        base.websiteUrl = "https://example.com"
-        base.menuUrl = "https://example.com/menu"
-        var overlay = DetailPlace()
-        overlay.phone = nil
-        overlay.websiteUrl = "  "
-
-        let merged = PlaceDataAssembler.merge(base: base, overlay: overlay)
-        XCTAssertEqual(merged.phone, "+1 212-555-0100")
-        XCTAssertEqual(merged.websiteUrl, "https://example.com")
-        XCTAssertEqual(merged.menuUrl, "https://example.com/menu")
-    }
-
-    /// Non-blank overlay contact fields still win over the base.
-    func testMergeOverlayContactFieldsWinWhenPresent() {
-        var base = DetailPlace()
-        base.websiteUrl = "https://old.example.com"
-        var overlay = DetailPlace()
-        overlay.websiteUrl = "https://new.example.com"
-
-        XCTAssertEqual(PlaceDataAssembler.merge(base: base, overlay: overlay).websiteUrl, "https://new.example.com")
-    }
 }

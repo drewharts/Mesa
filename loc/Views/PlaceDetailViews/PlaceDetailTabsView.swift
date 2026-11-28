@@ -3,8 +3,7 @@
 //  loc
 //
 //  Created by Andrew Hartsfield II on 1/9/25.
-//  Renamed from MinPlaceDetailView. Despite the name there are no tabs anymore: it is one scrolling sheet
-//  (header, media strip, about content, reviews, help-improve row).
+//  Renamed from MinPlaceDetailView to better describe tabbed content view.
 //
 
 import SwiftUI
@@ -32,12 +31,6 @@ struct PlaceDetailTabsView: View {
 
     /// Callback when user changes a video's place association - parent should navigate to new place
     var onPlaceChanged: ((DetailPlace) -> Void)?
-
-    /// Shows a back chevron at the left of the title row (tab-sheet path); nil in the system sheet.
-    var onBack: (() -> Void)?
-
-    /// Receives the measured content height and strip height so the host sheet can size itself.
-    var onContentMetrics: ((PlaceDetailContentMetrics) -> Void)?
     
     // MARK: - Story Card ViewModel
     @StateObject private var placeStoryCardVM = PlaceStoryCardViewModel()
@@ -55,19 +48,19 @@ struct PlaceDetailTabsView: View {
     
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                topBlock
-                mediaStrip
-                mainContent
-                    .padding(.horizontal, 16)
+            VStack(alignment: .leading, spacing: 5) {
+                headerRow
+                if let message = saveBanner.message {
+                    quickSaveBannerView(message)
+                }
+                infoRow
+                
+                tabBar
+                tabContent
                     .transaction { $0.animation = nil }
             }
-            .padding(.top, 6)
-            .padding(.bottom, 12)
-            .reportsPlaceDetailContentHeight()
-        }
-        .onPreferenceChange(PlaceDetailMetricsKey.self) { metrics in
-            onContentMetrics?(metrics)
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -160,18 +153,14 @@ struct PlaceDetailTabsView: View {
     // MARK: - Header Row (Extracted for compiler performance)
     
     private var headerRow: some View {
-        HStack(alignment: .center, spacing: 4) {
-            backButton
+        HStack(alignment: .center) {
             Button(action: {
                 viewModel.openGoogleMaps()
             }) {
                 Text(viewModel.placeName)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
                     .foregroundColor(.black)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .truncationMode(.tail)
             }
             .buttonStyle(.plain)
 
@@ -192,73 +181,18 @@ struct PlaceDetailTabsView: View {
             } else {
                 Button(action: handleBookmarkTap) {
                     Image(systemName: viewModel.isPlaceInList ? "bookmark.fill" : "bookmark")
-                        .font(.system(size: 17))
+                        .font(.title3)
                         .foregroundColor(.gray)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 32, height: 32)
                 }
                 .accessibilityIdentifier("place.detail.save")
 
                 shareButton
             }
         }
+        .padding(.bottom, 3)
     }
-
-    /// Back chevron inline at the left of the title (only when hosted in the tab sheet).
-    @ViewBuilder
-    private var backButton: some View {
-        if let onBack { PlaceDetailBackButton(onBack: onBack) }
-    }
-
-    // MARK: - Sections
-
-    /// Title row, save banner and meta/status block.
-    private var topBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            headerRow
-            if let message = saveBanner.message {
-                quickSaveBannerView(message)
-            }
-            infoRow
-        }
-        .padding(.horizontal, 16)
-    }
-
-    /// Edge-to-edge photo + video strip right under the title block.
-    private var mediaStrip: some View {
-        PlaceMediaStripView(
-            viewModel: viewModel.aboutTabViewModel.mediaStripViewModel,
-            placeId: viewModel.currentPlace?.id.uuidString ?? "",
-            onPhotoTapped: onPhotoTapped
-        )
-        .environmentObject(userSession)
-    }
-
-    /// About content, reviews and the compact help-improve row, with no empty gaps between them.
-    private var mainContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            AboutTabContent(
-                viewModel: viewModel.aboutTabViewModel,
-                onAddPost: onAddReview,
-                onEditNote: { showingNoteSheet = true },
-                isRefreshing: viewModel.isRefreshing,
-                onRefresh: viewModel.manualRefresh,
-                openStatus: viewModel.openStatus,
-                openStatusChangeText: viewModel.openStatusChangeText,
-                categoryText: viewModel.restaurantType,
-                onOpenMaps: viewModel.openGoogleMaps
-            )
-            PlacePostsView(viewModel: viewModel.postsViewModel)
-                .environmentObject(selectedPlaceVM)
-                .environmentObject(userProfileNavigationVM)
-            ExternalVideosSection(
-                viewModel: viewModel.aboutTabViewModel.externalVideosViewModel,
-                selectedPlace: viewModel.currentPlace,
-                onPlaceChanged: onPlaceChanged
-            )
-            .environmentObject(profile)
-        }
-    }
-
+    
     // MARK: - One-tap save (city list)
 
     /// The bookmark saves an unsaved place into its city list in one tap; a saved place (or a dropped
@@ -281,6 +215,7 @@ struct PlaceDetailTabsView: View {
             saveBanner.dismiss()
             onAddToList()
         }
+        .padding(.bottom, 6)
         .transition(.opacity.combined(with: .move(edge: .top)))
         .onChange(of: viewModel.currentPlace?.id) { _, _ in saveBanner.dismiss() }
     }
@@ -326,90 +261,137 @@ struct PlaceDetailTabsView: View {
     /// Shared share icon used by both simple button and menu.
     private var shareIcon: some View {
         Image(systemName: "square.and.arrow.up")
-            .font(.system(size: 17))
+            .font(.title3)
             .foregroundColor(.gray)
-            .frame(width: 28, height: 28)
+            .frame(width: 32, height: 32)
     }
 
     // MARK: - Info Row (Extracted for compiler performance)
     
-    /// One meta line: category, travel time and open status separated by dots, savers capsule at the end.
+    @ViewBuilder
     private var infoRow: some View {
-        HStack(spacing: 6) {
-            metaItems
-            Spacer(minLength: 0)
-            saversIndicator
-        }
-        .frame(height: 18)
-    }
-
-    @ViewBuilder
-    private var openStatusBadge: some View {
-        if viewModel.openStatus.shouldDisplay {
-            OpenStatusBadgeView(
-                status: viewModel.openStatus,
-                onTap: { showingHoursSheet = true },
-                detailText: viewModel.openStatusChangeText
-            )
-        }
-    }
-
-    @ViewBuilder
-    private var saversIndicator: some View {
-        if viewModel.showSaversIndicator {
-            SavedByIndicator(
-                savers: viewModel.placeSaversViewModel.saversForDisplay(limit: 3),
-                totalCount: viewModel.placeSaversViewModel.totalSaverCount,
-                onTap: { showingSaversSheet = true }
-            )
-            .fixedSize()
-        }
-    }
-
-    /// Category (or custom place creator), travel-time selector and savers indicator.
-    @ViewBuilder
-    private var metaItems: some View {
-        if viewModel.isCustomPlace {
-            CustomPlaceCreatorView(
-                viewModel: viewModel.aboutTabViewModel.customPlaceCreatorViewModel,
-                onCreatorTapped: { userId in
-                    guard let currentUserId = userSession.currentUserId else { return }
-                    userProfileNavigationVM.fetchAndSelectUser(userId: userId, currentUserId: currentUserId)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                if viewModel.isCustomPlace {
+                    CustomPlaceCreatorView(
+                        viewModel: viewModel.aboutTabViewModel.customPlaceCreatorViewModel,
+                        onCreatorTapped: { userId in
+                            guard let currentUserId = userSession.currentUserId else { return }
+                            userProfileNavigationVM.fetchAndSelectUser(userId: userId, currentUserId: currentUserId)
+                        }
+                    )
+                    .layoutPriority(-1)
+                } else if let restaurantType = viewModel.restaurantType {
+                    Button {
+                        showingCategoryCorrectionSheet = true
+                    } label: {
+                        Text(restaurantType)
+                            .font(.subheadline)
+                            .foregroundColor(.gray)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .layoutPriority(-1)
                 }
-            )
-            .layoutPriority(-1)
-        } else if let restaurantType = viewModel.restaurantType {
-            Button {
-                showingCategoryCorrectionSheet = true
-            } label: {
-                Text(restaurantType)
-                    .font(.system(size: 13))
-                    .foregroundColor(.gray)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+
+                TravelTimeSelector(viewModel: viewModel.travelTimeViewModel)
+                    .fixedSize()
+
+                if viewModel.showSaversIndicator {
+                    SavedByIndicator(
+                        savers: viewModel.placeSaversViewModel.saversForDisplay(limit: 3),
+                        additionalCount: viewModel.placeSaversViewModel.additionalSaverCount,
+                        onTap: { showingSaversSheet = true }
+                    )
+                    .fixedSize()
+                }
             }
-            .layoutPriority(-1)
-        }
 
-        if viewModel.isCustomPlace || viewModel.restaurantType != nil {
-            metaDot
+            if viewModel.openStatus.shouldDisplay {
+                OpenStatusBadgeView(
+                    status: viewModel.openStatus,
+                    onTap: { showingHoursSheet = true },
+                    detailText: viewModel.openStatusChangeText
+                )
+            }
         }
-        TravelTimeSelector(viewModel: viewModel.travelTimeViewModel)
-            .fixedSize()
-
-        if viewModel.openStatus.shouldDisplay {
-            metaDot
-            openStatusBadge
+        .padding(.bottom, 10)
+    }
+    
+    // MARK: - Tab Bar (Extracted for compiler performance)
+    
+    private var tabBar: some View {
+        HStack(spacing: 12) {
+            tabButton(title: "ABOUT", tab: DetailTab.about)
+            tabButton(title: "FEED", tab: DetailTab.reviews)
+            
+            Spacer()
+            
+            // Private Note Button
+            Button(action: {
+                showingNoteSheet = true
+            }) {
+                Image(systemName: "note.text")
+                    .font(.body)
+                    .foregroundColor(.gray)
+                    .frame(width: 32, height: 32)
+                    .background(Color.gray.opacity(0.1))
+                    .cornerRadius(16)
+            }
+            .accessibilityIdentifier("place.detail.note")
+        }
+        .padding(.bottom, 10)
+    }
+    
+    private func tabButton(title: String, tab: DetailTab) -> some View {
+        Button(action: {
+            viewModel.selectTab(tab)
+        }) {
+            Text(title)
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .foregroundColor(.black)
+                .padding(.bottom, 5)
+                .overlay(
+                    Group {
+                        if viewModel.selectedTab == tab {
+                            Rectangle()
+                                .fill(Color.blue)
+                                .frame(height: 3)
+                                .offset(y: 6)
+                        }
+                    },
+                    alignment: .bottom
+                )
         }
     }
-
-    /// Dot separator between meta items.
-    private var metaDot: some View {
-        Text("·")
-            .font(.system(size: 13))
-            .foregroundColor(.gray)
+    
+    // MARK: - Tab Content (Extracted for compiler performance)
+    
+    @ViewBuilder
+    private var tabContent: some View {
+        switch viewModel.selectedTab {
+        case .about:
+            AboutTabContent(
+                viewModel: viewModel.aboutTabViewModel,
+                onPhotoTapped: onPhotoTapped,
+                onAddPost: onAddReview,
+                onPlaceChanged: onPlaceChanged,
+                isRefreshing: viewModel.isRefreshing,
+                onRefresh: viewModel.manualRefresh
+            )
+            .environmentObject(profile)
+            .environmentObject(userSession)
+        case .reviews:
+            PlacePostsView(
+                viewModel: viewModel.postsViewModel,
+                onAddPost: onAddReview
+            )
+            .environmentObject(selectedPlaceVM)
+            .environmentObject(userProfileNavigationVM)
+        }
     }
-
+    
     // MARK: - Dynamic Sheet Height
     
     /// Calculates appropriate sheet detents based on number of savers
@@ -500,61 +482,64 @@ struct PlaceDetailTabsView: View {
 private struct SavedByIndicator: View {
     // MARK: - Pure Data Parameters (No ViewModel!)
     let savers: [ProfileData]
-    let totalCount: Int
+    let additionalCount: Int
     let onTap: () -> Void
-
-    private let avatarSize: CGFloat = 20
 
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 4) {
-                HStack(spacing: -7) {
+                // Profile circles for savers (followed first, then unfollowed)
+                HStack(spacing: -8) {
                     ForEach(savers, id: \.id) { saver in
-                        avatar(for: saver)
+                        if let photoURL = saver.profilePhotoURL {
+                            AsyncImage(url: photoURL) { phase in
+                                switch phase {
+                                case .success(let image):
+                                    image
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 24, height: 24)
+                                        .clipShape(Circle())
+                                        .overlay(
+                                            Circle().stroke(Color.white, lineWidth: 2)
+                                        )
+                                case .failure, .empty:
+                                    placeholderCircle(for: saver)
+                                @unknown default:
+                                    placeholderCircle(for: saver)
+                                }
+                            }
+                            .frame(width: 24, height: 24)
+                        } else {
+                            placeholderCircle(for: saver)
+                        }
                     }
                 }
-                Text("\(totalCount) saved")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.gray)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color(.systemGray6)))
+
+                // +X indicator for additional savers beyond the circles
+                if additionalCount > 0 {
+                    Text("+\(additionalCount)")
+                        .font(.caption2)
+                        .fontWeight(.medium)
+                        .foregroundColor(.gray)
+                }
             }
         }
         .buttonStyle(.plain)
     }
 
-    /// Profile photo circle, falling back to the initial while loading or when missing.
-    @ViewBuilder
-    private func avatar(for saver: ProfileData) -> some View {
-        if let photoURL = saver.profilePhotoURL {
-            AsyncImage(url: photoURL) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().scaledToFill()
-                        .frame(width: avatarSize, height: avatarSize)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
-                } else {
-                    placeholderCircle(for: saver)
-                }
-            }
-            .frame(width: avatarSize, height: avatarSize)
-        } else {
-            placeholderCircle(for: saver)
-        }
-    }
-
-    /// Gray circle showing the saver's first initial.
     private func placeholderCircle(for saver: ProfileData) -> some View {
         Circle()
             .fill(Color(.systemGray4))
-            .frame(width: avatarSize, height: avatarSize)
+            .frame(width: 24, height: 24)
             .overlay(
                 Text(saver.fullName.prefix(1))
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundColor(.white)
             )
-            .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+            .overlay(
+                Circle().stroke(Color.white, lineWidth: 2)
+            )
     }
 }
 

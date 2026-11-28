@@ -25,10 +25,10 @@ struct PlaceFlaggingView: View {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.yellow)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 16, weight: .medium))
 
                 Text("Help Improve Detection")
-                    .font(.footnote)
+                    .font(.subheadline)
                     .fontWeight(.medium)
                     .foregroundColor(.primary)
 
@@ -39,8 +39,6 @@ struct PlaceFlaggingView: View {
                     .foregroundColor(.secondary)
             }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("place.detail.helpImproveDetection")
         .sheet(isPresented: $showingPlaceCorrectionSheet) {
             PlaceCorrectionSheet(
                 mode: .correctionWithVideos(videos: videos, currentPlaceName: place.name),

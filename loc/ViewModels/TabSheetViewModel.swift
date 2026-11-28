@@ -19,10 +19,6 @@ final class TabSheetViewModel: ObservableObject {
     /// Header of the destination pushed on the active tab (nil at the tab's root); the sheet's strip shows it.
     @Published private(set) var pushedHeader: TabSheetHeader?
 
-    /// Measured content height of the pushed place page (nil when no place page is on top); the sheet is
-    /// never taller than that content, so a short place page does not leave empty space below it.
-    @Published private(set) var placeContentHeight: CGFloat?
-
     /// The height to return to once whatever required the lowered sheet (a pushed list or trip) is gone.
     private var detentBeforeLowering: TabSheetDetent?
 
@@ -31,15 +27,6 @@ final class TabSheetViewModel: ObservableObject {
     /// Sets (or with nil clears) the pushed destination's header shown in the sheet's strip.
     func setPushedHeader(_ header: TabSheetHeader?) {
         pushedHeader = header
-    }
-
-    /// Sets (or with nil clears) the measured content height of the pushed place page.
-    func setPlaceContentHeight(_ height: CGFloat?) {
-        guard let height, height > 0 else {
-            placeContentHeight = nil
-            return
-        }
-        placeContentHeight = height.rounded()
     }
 
     // MARK: - Detent Changes
@@ -65,20 +52,12 @@ final class TabSheetViewModel: ObservableObject {
 
     /// Settles on the nearest detent after a drag, projecting the finger's momentum; dragging up grows the sheet.
     /// Returns true when the drag ended low enough that the sheet should be dismissed entirely instead.
-    /// `heightCap` is the tallest the sheet may be right now (content-sized place page); detent heights are capped by it.
-    func settle(
-        afterDragTranslation translation: CGFloat,
-        predictedTranslation: CGFloat,
-        containerHeight: CGFloat,
-        heightCap: CGFloat? = nil
-    ) -> Bool {
+    func settle(afterDragTranslation translation: CGFloat, predictedTranslation: CGFloat, containerHeight: CGFloat) -> Bool {
         guard containerHeight > 0 else { return false }
         detentBeforeLowering = nil
-        let ceiling = heightCap ?? containerHeight
-        let resting = min(detent.height(in: containerHeight), ceiling)
-        let projected = resting - (translation + (predictedTranslation - translation) * 0.35)
-        let medium = min(TabSheetDetent.medium.height(in: containerHeight), ceiling)
-        let large = min(TabSheetDetent.large.height(in: containerHeight), ceiling)
+        let projected = detent.height(in: containerHeight) - (translation + (predictedTranslation - translation) * 0.35)
+        let medium = TabSheetDetent.medium.height(in: containerHeight)
+        let large = TabSheetDetent.large.height(in: containerHeight)
         if projected < medium * Self.dismissFraction { return true }
         detent = abs(projected - medium) < abs(projected - large) ? .medium : .large
         return false

@@ -16,8 +16,6 @@ struct ExploreDestinationView: View {
     /// Publishes this destination's header to the sheet's strip.
     let onHeader: (TabSheetHeader) -> Void
     let onBack: () -> Void
-    /// Reports a pushed place page's content height so the sheet can size itself to it (nil clears it).
-    let onPlaceContentHeight: (CGFloat?) -> Void
 
     var body: some View {
         screen.toolbar(.hidden, for: .navigationBar)
@@ -32,7 +30,7 @@ struct ExploreDestinationView: View {
         case .list(let list, _):
             ExploreListDetailView(list: list, onOpenPlace: onPlaceTap, onOpenProfile: onUserTap, onHeader: onHeader, onBack: onBack)
         case .place(let placeId):
-            ExplorePlaceDestinationView(placeId: placeId, onHeader: onHeader, onBack: onBack, onContentHeight: onPlaceContentHeight)
+            ExplorePlaceDestinationView(placeId: placeId, onHeader: onHeader, onBack: onBack)
                 .id(placeId)
         case .user(let profile):
             ExternalUserProfileViewWrapper(user: profile)

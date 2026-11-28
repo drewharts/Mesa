@@ -21,8 +21,6 @@ struct MainView: View {
 
     // MARK: - Required ViewModels (passed from parent as @ObservedObject)
     @ObservedObject var selectedPlaceVM: SelectedPlaceViewModel
-    /// Measured place detail content; changes re-size the place sheet's detents.
-    @ObservedObject private var placeSheetMetrics: PlaceDetailSheetMetrics
     @ObservedObject var profileViewModel: ProfileViewModel
     @ObservedObject var userProfileNavigationViewModel: UserProfileNavigationViewModel
     @ObservedObject var mapDisplayCoordinatorViewModel: MapDisplayCoordinatorViewModel
@@ -74,7 +72,6 @@ struct MainView: View {
         serviceContainer: ServiceContainer
     ) {
         self.selectedPlaceVM = selectedPlaceVM
-        self._placeSheetMetrics = ObservedObject(wrappedValue: selectedPlaceVM.sheetMetrics)
         self.profileViewModel = profileViewModel
         self.userProfileNavigationViewModel = userProfileNavigationViewModel
         self.mapDisplayCoordinatorViewModel = mapDisplayCoordinatorViewModel
@@ -307,8 +304,7 @@ struct MainView: View {
 
     /// Place detail sheet content.
     private var placeDetailSheet: some View {
-        let sizing = PlaceDetailSheetSizing.make(basePeek: searchCoordinator.minSheetHeight, metrics: placeSheetMetrics.metrics)
-        return PlaceDetailView(minSheetHeight: searchCoordinator.minSheetHeight)
+        PlaceDetailView(minSheetHeight: searchCoordinator.minSheetHeight)
             .environmentObject(selectedPlaceVM)
             .environmentObject(locationManager)
             .environmentObject(userSession)
@@ -318,11 +314,11 @@ struct MainView: View {
             .environmentObject(detailPlaceViewModel)
             .environmentObject(serviceContainer)
             .environmentObject(dataManager)
-            .presentationDetents(sizing.presentationDetents)
+            .presentationDetents([.height(searchCoordinator.minSheetHeight), .height(800)])
             .presentationContentInteraction(.resizes)
             .presentationDragIndicator(.visible)
             .presentationBackground(Color.clear)
-            .presentationBackgroundInteraction(.enabled(upThrough: .height(sizing.largestHeight)))
+            .presentationBackgroundInteraction(.enabled(upThrough: .height(800)))
             .interactiveDismissDisabled(false)
             .transaction { $0.animation = .placeOpen }
     }

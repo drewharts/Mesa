@@ -15,7 +15,7 @@ struct PlaceNoteDisplayView: View {
     var body: some View {
         // Only show if user has a note
         if viewModel.hasExistingNote {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 // Header
                 HStack {
                     Image(systemName: "note.text")
@@ -57,13 +57,14 @@ struct PlaceNoteDisplayView: View {
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .background(Color.blue.opacity(0.05))
             .cornerRadius(10)
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
                     .stroke(Color.blue.opacity(0.2), lineWidth: 1)
             )
+            .padding(.bottom, 16)
         }
     }
 }

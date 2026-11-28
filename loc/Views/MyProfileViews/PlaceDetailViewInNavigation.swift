@@ -12,10 +12,6 @@ import SwiftUI
 struct PlaceDetailViewInNavigation: View {
     let minSheetHeight: CGFloat
     let shouldAnimateMap: Bool
-    /// Inline back chevron on the title row (tab-sheet hosting); nil elsewhere.
-    var onBack: (() -> Void)? = nil
-    /// Receives the page's measured content size (tab-sheet hosting sizes itself from it); nil elsewhere.
-    var onContentMetrics: ((PlaceDetailContentMetrics) -> Void)? = nil
 
     @StateObject private var viewModel: PlaceDetailNavigationViewModel
     @ObservedObject private var ownership = PlaceDetailOwnership.shared
@@ -33,17 +29,9 @@ struct PlaceDetailViewInNavigation: View {
     /// How many times this page has put its place back (capped by PlaceDetailOwnerStack.maxReasserts).
     @State private var reassertCount = 0
 
-    init(
-        placeId: String,
-        minSheetHeight: CGFloat,
-        shouldAnimateMap: Bool = false,
-        onBack: (() -> Void)? = nil,
-        onContentMetrics: ((PlaceDetailContentMetrics) -> Void)? = nil
-    ) {
+    init(placeId: String, minSheetHeight: CGFloat, shouldAnimateMap: Bool = false) {
         self.minSheetHeight = minSheetHeight
         self.shouldAnimateMap = shouldAnimateMap
-        self.onBack = onBack
-        self.onContentMetrics = onContentMetrics
         self._viewModel = StateObject(wrappedValue: PlaceDetailNavigationViewModel(placeId: placeId))
     }
 
@@ -51,7 +39,6 @@ struct PlaceDetailViewInNavigation: View {
         Group {
             if viewModel.isLoading {
                 PlaceDetailSkeletonView()
-                    .overlay(alignment: .topLeading) { loadingBackButton }
             } else if let error = viewModel.loadError {
                 VStack(spacing: 16) {
                     Text("Error loading place")
@@ -65,7 +52,7 @@ struct PlaceDetailViewInNavigation: View {
                 PlaceDetailViewContent(minSheetHeight: minSheetHeight, onWillChangePlace: { newPlace in
                     // The page itself moves to another place (e.g. video re-association): own that one.
                     adopt(newPlace)
-                }, onBack: onBack, onContentMetrics: onContentMetrics)
+                })
                     .environmentObject(selectedPlaceVM)
                     .environmentObject(profile)
                     .environmentObject(locationManager)
@@ -104,12 +91,6 @@ struct PlaceDetailViewInNavigation: View {
         .onChange(of: ownership.stack.top) { _, _ in
             reconcileSelection()
         }
-    }
-
-    /// Back chevron shown while the place loads (the real title row, which hosts it afterwards, does not exist yet).
-    @ViewBuilder
-    private var loadingBackButton: some View {
-        if let onBack { PlaceDetailBackButton(onBack: onBack).padding(.leading, 16).padding(.top, 6) }
     }
 
     /// Clears the shared selection when this page was popped and no other place page or detail sheet shows that place.
@@ -161,10 +142,6 @@ struct PlaceDetailViewContent: View {
     let minSheetHeight: CGFloat
     /// Called before the page moves itself to another place, so an owning wrapper can follow it.
     var onWillChangePlace: ((DetailPlace) -> Void)? = nil
-    /// Inline back chevron on the title row; nil hides it.
-    var onBack: (() -> Void)? = nil
-    /// Receives the measured content size for the hosting sheet; nil when the host does not size itself.
-    var onContentMetrics: ((PlaceDetailContentMetrics) -> Void)? = nil
 
     @State private var selectedImageIndex: Int?
     @State private var showPhotoGallery = false
@@ -206,9 +183,7 @@ struct PlaceDetailViewContent: View {
                             // Navigate to the new place after video association change
                             onWillChangePlace?(newPlace)
                             selectedPlaceVM.selectPlaceAndFetchDetails(newPlace, shouldAnimateMap: true)
-                        },
-                        onBack: onBack,
-                        onContentMetrics: onContentMetrics
+                        }
                     )
                     .environmentObject(userProfileNavigationVM)
                     .environmentObject(detailPlaceViewModel)

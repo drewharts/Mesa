@@ -30,8 +30,6 @@ struct TabSheetContainer<Content: View>: View {
     private let minimumHeight: CGFloat = 60
     private let headerHeight: CGFloat = 60
     private let pushedDetailHeaderHeight: CGFloat = 90
-    /// Strip height when the destination draws its own title row: just the grabber and a comfortable drag area.
-    private let inlineHeaderHeight: CGFloat = 30
     private let bottomMargin: CGFloat = 24
     /// Tab bar height plus home-indicator area, used until the bar's position has been measured.
     private let fallbackBarClearance: CGFloat = 96
@@ -52,30 +50,11 @@ struct TabSheetContainer<Content: View>: View {
         return overlap + bottomMargin
     }
 
-    /// The strip header currently shown (nil when the plain title shows).
-    private var activeHeader: TabSheetHeader? {
-        showsPushedHeader ? viewModel.pushedHeader : nil
-    }
-
-    /// Height of the header strip for the current destination.
-    private var currentHeaderHeight: CGFloat {
-        guard let pushed = activeHeader else { return headerHeight }
-        if pushed.isInline { return inlineHeaderHeight }
-        return pushed.hasDetailLine ? pushedDetailHeaderHeight : headerHeight
-    }
-
-    /// Tallest the sheet may be: a pushed place page's content height plus the strip and bottom clearance; nil when uncapped.
-    private func heightCap(bottomInset: CGFloat) -> CGFloat? {
-        guard activeHeader?.isInline == true, let content = viewModel.placeContentHeight else { return nil }
-        return currentHeaderHeight + content + bottomInset
-    }
-
     private func sheet(containerHeight: CGFloat, bottomInset: CGFloat) -> some View {
-        let ceiling = min(heightCap(bottomInset: bottomInset) ?? containerHeight, containerHeight)
-        let resting = min(viewModel.detent.height(in: containerHeight), ceiling)
-        let height = min(max(resting - dragTranslation, minimumHeight), ceiling)
+        let resting = viewModel.detent.height(in: containerHeight)
+        let height = min(max(resting - dragTranslation, minimumHeight), containerHeight)
         return VStack(spacing: 0) {
-            header(containerHeight: containerHeight, heightCap: heightCap(bottomInset: bottomInset))
+            header(containerHeight: containerHeight)
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.bottom, bottomInset)
@@ -88,14 +67,13 @@ struct TabSheetContainer<Content: View>: View {
         .offset(y: isPresented ? 0 : height + 40)
         .animation(.spring(response: 0.38, dampingFraction: 0.88), value: isPresented)
         .animation(.spring(response: 0.38, dampingFraction: 0.88), value: viewModel.detent)
-        .animation(.easeOut(duration: 0.25), value: viewModel.placeContentHeight)
         .animation(.spring(response: 0.3, dampingFraction: 0.9), value: dragTranslation == 0)
         .allowsHitTesting(isPresented)
         .accessibilityHidden(!isPresented)
     }
 
-    private func header(containerHeight: CGFloat, heightCap: CGFloat?) -> some View {
-        let pushed = activeHeader
+    private func header(containerHeight: CGFloat) -> some View {
+        let pushed = showsPushedHeader ? viewModel.pushedHeader : nil
         return VStack(alignment: .leading, spacing: 0) {
             Capsule()
                 .fill(Color(.systemGray3))
@@ -103,9 +81,7 @@ struct TabSheetContainer<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
             ZStack(alignment: .topLeading) {
-                if let pushed, pushed.isInline {
-                    Color.clear.frame(height: 0)
-                } else if let pushed {
+                if let pushed {
                     TabSheetHeaderContent(header: pushed)
                         .id(pushed.id)
                         .transition(.opacity.combined(with: .offset(x: 12)))
@@ -121,15 +97,15 @@ struct TabSheetContainer<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             Spacer(minLength: 0)
         }
-        .frame(height: currentHeaderHeight)
+        .frame(height: pushed?.hasDetailLine == true ? pushedDetailHeaderHeight : headerHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipped()
         .contentShape(Rectangle())
         .animation(.easeInOut(duration: 0.2), value: pushed?.id)
-        .gesture(dragGesture(containerHeight: containerHeight, heightCap: heightCap))
+        .gesture(dragGesture(containerHeight: containerHeight))
     }
 
-    private func dragGesture(containerHeight: CGFloat, heightCap: CGFloat?) -> some Gesture {
+    private func dragGesture(containerHeight: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .updating($dragTranslation) { value, state, _ in
                 state = value.translation.height
@@ -138,8 +114,7 @@ struct TabSheetContainer<Content: View>: View {
                 let shouldDismiss = viewModel.settle(
                     afterDragTranslation: value.translation.height,
                     predictedTranslation: value.predictedEndTranslation.height,
-                    containerHeight: containerHeight,
-                    heightCap: heightCap
+                    containerHeight: containerHeight
                 )
                 if shouldDismiss { onDismiss() }
             }

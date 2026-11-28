@@ -6,7 +6,6 @@
 //  the map shows that list's pins (the sheet lowers to medium); popping back to Explore clears them.
 //
 
-import CoreGraphics
 import Foundation
 
 @MainActor
@@ -49,11 +48,6 @@ final class ExploreNavigationViewModel: ObservableObject {
         tabSheet?.setPushedHeader(header)
     }
 
-    /// Sizes the sheet to the pushed place page's content (nil lets the sheet return to its normal detents).
-    func setPlaceContentHeight(_ height: CGFloat?) {
-        tabSheet?.setPlaceContentHeight(height)
-    }
-
     /// Pops the destination on top of the path.
     func pop() {
         guard !path.isEmpty else { return }
@@ -62,10 +56,7 @@ final class ExploreNavigationViewModel: ObservableObject {
 
     /// Restores the plain "Explore" strip once nothing is pushed.
     func clearHeaderIfAtRoot() {
-        if path.isEmpty {
-            tabSheet?.setPushedHeader(nil)
-            tabSheet?.setPlaceContentHeight(nil)
-        }
+        if path.isEmpty { tabSheet?.setPushedHeader(nil) }
     }
 
     // MARK: - Pushing

@@ -13,11 +13,17 @@ struct AboutTabContent: View {
     // MARK: - Primary ViewModel (Coordinator)
     @ObservedObject var viewModel: AboutTabViewModel
     
-    /// Callback when the user taps the Review action
+    // MARK: - Still needed for child components (temporary)
+    @EnvironmentObject var profile: ProfileViewModel
+    @EnvironmentObject var userSession: UserSession
+    
+    let onPhotoTapped: ([String], Int) -> Void  // URLs instead of UIImages
+
+    /// Callback when user taps the "Share something..." button to create a post
     let onAddPost: () -> Void
 
-    /// Callback to open the private note editor (action row pill and note card Edit button)
-    let onEditNote: () -> Void
+    /// Callback when user changes a video's place association - parent should navigate to new place
+    var onPlaceChanged: ((DetailPlace) -> Void)?
 
     /// Whether a manual refresh is currently in progress
     var isRefreshing: Bool = false
@@ -25,32 +31,23 @@ struct AboutTabContent: View {
     /// Callback to manually refresh place data
     var onRefresh: (() -> Void)? = nil
 
-    /// Live open status and its "Closes 11 PM" text, for the hours row.
-    var openStatus: OpenStatus = .unknown
-    var openStatusChangeText: String? = nil
-
-    /// Category label shown next to the price level.
-    var categoryText: String? = nil
-
-    /// Opens the place in Maps (address row and map snapshot).
-    var onOpenMaps: () -> Void = {}
-
     // MARK: - View-Owned Presentation State
+    @State private var showingNoteSheet = false
     @StateObject private var insightsViewModel = PlaceInsightsViewModel()
     @StateObject private var reservationViewModel = ReservationViewModel()
     @StateObject private var damnlinesWaitViewModel = DamnlinesWaitViewModel()
-    @StateObject private var rowsViewModel = PlaceDetailRowsViewModel()
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // 1. DUMB COMPONENT: rating, summary and the action row
+        VStack(alignment: .leading, spacing: 0) {
+            // NOTE: CustomPlaceCreatorView moved to PlaceDetailTabsView type row
+
+            // 1. DUMB COMPONENT: Pure display of place info
             if let place = viewModel.place {
                 PlaceInfoSection(
                     place: place,
                     isRefreshing: isRefreshing,
                     onRefresh: onRefresh,
                     onAddPost: onAddPost,
-                    onNoteTapped: onEditNote,
                     takeText: insightsViewModel.take,
                     reservation: reservationViewModel.link,
                     onReserveTapped: { reservationViewModel.trackTap() },
@@ -58,33 +55,37 @@ struct AboutTabContent: View {
                 )
             }
 
-            // 2. Friends first + "People order" from TikTok mentions
-            if insightsViewModel.hasContent {
-                PlaceInsightsSection(viewModel: insightsViewModel)
-            }
-
-            // 2b. Compact hours / address / price rows and the static map (each collapses without data)
-            if let place = viewModel.place {
-                PlaceDetailInfoRowsView(
-                    place: place,
-                    openStatus: openStatus,
-                    openStatusChangeText: openStatusChangeText,
-                    categoryText: categoryText,
-                    onOpenMaps: onOpenMaps,
-                    viewModel: rowsViewModel
-                )
-            }
-
-            // 3. User's private note (only shown if note exists)
+            // 1b. Friends first + "People order" from TikTok mentions
+            PlaceInsightsSection(viewModel: insightsViewModel)
+                .padding(.bottom, 12)
+            
+            // 2. User's private note (only shown if note exists)
             PlaceNoteDisplayView(
                 viewModel: viewModel.notesViewModel,
-                onEditTapped: onEditNote
+                onEditTapped: { showingNoteSheet = true }
             )
-
-            // 4. Would Go Back scale (only shown if reviews have sentiment data)
+            
+            // 3. Would Go Back scale (only shown if reviews have sentiment data)
             if viewModel.wouldReturnStats.hasData {
                 WouldReturnScaleView(stats: viewModel.wouldReturnStats)
             }
+
+            // 4. SMART COMPONENT: External videos with their own ViewModel
+            ExternalVideosSection(
+                viewModel: viewModel.externalVideosViewModel,
+                placeId: viewModel.placeId,
+                selectedPlace: viewModel.place,
+                onPlaceChanged: onPlaceChanged
+            )
+            .environmentObject(profile)
+            .environmentObject(userSession)
+
+            // 5. SMART COMPONENT: Photos with its own ViewModel
+            PlacePhotosView(
+                viewModel: viewModel.placePhotosViewModel,
+                onPhotoTapped: onPhotoTapped
+            )
+            .padding(.top, 20)
         }
         .task(id: viewModel.placeId) {
             await insightsViewModel.load(placeId: viewModel.placeId)
@@ -97,6 +98,11 @@ struct AboutTabContent: View {
         }
         .onReceive(insightsViewModel.$priorityPhotoURLs) { urls in
             viewModel.placePhotosViewModel.priorityPhotoURLs = urls
+        }
+        .sheet(isPresented: $showingNoteSheet) {
+            PlaceNoteSheetView(viewModel: viewModel.notesViewModel)
+                .presentationDetents([.medium])
+                .presentationDragIndicator(.visible)
         }
     }
 }
@@ -167,8 +173,10 @@ struct AboutTabContent: View {
 
     return AboutTabContent(
         viewModel: aboutVM,
-        onAddPost: { print("Add post tapped") },
-        onEditNote: { print("Edit note tapped") }
+        onPhotoTapped: { photos, index in
+            print("Tapped photo at index: \(index)")
+        },
+        onAddPost: { print("Add post tapped") }
     )
     .environmentObject(profileVM)
     .environmentObject(userSession)

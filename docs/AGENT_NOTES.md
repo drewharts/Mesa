@@ -2,15 +2,6 @@
 
 Newest entries first. Skimmable on purpose: decisions, how to use, open items.
 
-## 2026-11-27 - Place detail compact redesign (tabs removed)
-
-Drew: "better use of space, do we need tabs, photos farther up, less white space." Changes (branch `feature/place-detail-compact`, CI-verified only, not seen on a device):
-- **No ABOUT / FEED tabs.** `PlaceDetailTabsView` (name kept) is one scroll: title (28pt) + bookmark/share, meta row with the open/closed pill inline (wraps via `ViewThatFits`), **media strip**, rating/summary/action row, insights, note, would-return, Reviews (old Feed posts, collapsed when none), Help Improve Detection. `PlaceDetailTabsViewModel.selectedTab` is now unused (left in place).
-- **Media strip** (`PlaceMediaStripView`, 132pt tiles, 8pt spacing, `place.detail.mediaStrip`) merges videos then photos; logic is pure in `PlaceMediaStripContent.make` (tests: `PlaceMediaStripContentTests`). Tiles with no/blank URL or that fail to load are hidden, never grey boxes; the strip collapses when empty. External videos reuse `ExternalVideoView` in a compact mode (play badge, thumbnail refresh once, then hidden). `PlacePhotosView`/`ModernPhotoGallery` (big staggered grid) were deleted; the fullscreen gallery is unchanged.
-- **Action row** is one horizontal scroll of `PlaceActionPillLabel` pills: Reserve, Menu, Website, Call, Review (`place.detail.writeReview`), Note (`place.detail.note`, moved from the tab bar; opens the note sheet). The full-width "Write a Review" field and the "Share something..." composer in the Feed were removed (one Review entry point).
-- Empty sections collapse (no "No description available", no empty posts state, no gray Videos container).
-- Open: a video whose thumbnail is expired and cannot be refreshed is hidden from the strip (previously it showed a grey card that still played). If that matters, add a text-only fallback tile.
-
 ## 2026-11-27 - TestFlight release gate
 
 `.github/workflows/testflight.yml` now has a `checks` job (`uses: ./.github/workflows/checks.yml`, `secrets: inherit`,
@@ -18,7 +9,7 @@ Drew: "better use of space, do we need tabs, photos farther up, less white space
 `unit-tests` all pass.** `ui-smoke` is skipped on testflight runs (and is `continue-on-error` anyway); it still runs on
 `feature/**` pushes. `checks.yml` no longer triggers on pushes to `testflight` (it would run twice); it triggers on
 `feature/**` pushes, `workflow_dispatch` and `workflow_call`. A failing gate shows as a red `checks / <job>` in the
-TestFlight run; fix the cause (see "CI hard checks"), do not remove the `needs`. Build number is now time-based (see version-bump skill)
+TestFlight run; fix the cause (see "CI hard checks"), do not remove the `needs`. Build number is still 1000 + run number
 (`vars.BUILD_NUMBER_OFFSET`), so a gated-out run burns a number. Open: promote ui-smoke to a gate once stable;
 `TEST_ACCOUNT` secret for signed-in flows; skill replay testing.
 
@@ -128,16 +119,3 @@ Screenshots: `XCTAttachment` with `.keepAlways`, exported with `xcresulttool exp
 - Data is damnlines.com, CC BY 4.0; the "damnlines" link to the venue page is the required attribution. Do not remove it.
 - Backend is not involved: iOS fetches the public `https://damnlines.com/data/line-index` directly (`DamnlinesWaitService`, 1 hour memory + UserDefaults cache).
 - Mapping is static in `loc/Models/DamnlinesPlaceMap.swift` (5 places: L'industrie West Village, Banh Anh Em, Halal Guys Midtown, Golden Diner, John's of Bleecker). Unmatched damnlines venues (Caffe Panna Gramercy, Salt Hank's, Breakfast by Salt's Cure, Lucinda's) and look-alike Mesa places (Brooklyn Caffe Panna, L'industrie Williamsburg, Halal Guys 14th St) are listed in comments there; add them if they appear in Mesa.
-
-### Place detail denser v2 (Corner-inspired)
-- Drew wanted it denser, inspired by the Corner app (image-first rows, one meta line, compact social proof). Changes: peek detent 250 -> 240pt (`SearchCoordinatorViewModel.minSheetHeight`, shared with the search coordinator return value) so header + meta + the full strip fit; top padding 6pt; 22pt semibold one-line title; open/closed is now a dot + 12pt gray text inline in the meta line (`OpenStatusBadgeView`, no filled pill, truncates); savers are an avatar stack + "N saved" capsule at the end of the meta line (same tap -> savers sheet); strip 112pt tiles (116 photo / 84 video), loading shimmer keeps the 112pt height; action pills 30pt high, Note icon-only; summary max 2 lines; 8pt gaps everywhere.
-- Unverified visually (no simulator): the system drag indicator still draws in the top ~10pt; the 240pt value is computed, not measured.
-
-### Place detail v3: never empty, adaptive (2026-11-28)
-- Drew saw a sparse large detent with ~35% blank space. Now the content measures itself (`PlaceDetailMetricsKey` on the scroll VStack + strip) and hosts size to it: system sheet = `PlaceDetailSheetSizing` (large = content + 56 chrome, clamped to peek+60...800, dropped when within 40pt of the peek; peek grows to 128 + strip height for hero/halves strips, so `searchCoordinator.minSheetHeight` stays the base 240 only for scroller/empty strips); tab sheet = `TabSheetViewModel.placeContentHeight` -> `TabSheetContainer.heightCap` (place destinations only; drag/settle respect the cap).
-- Place destination in the tab sheet has no header strip (`TabSheetHeader.isInline`): the grabber strip is 30pt and the back chevron is inline on the title row (`PlaceDetailBackButton`, also shown over the loading skeleton).
-- Media strip adapts to count (`PlaceMediaLayout`): 1 -> 176pt hero, 2 -> 150pt halves, 3 -> 130pt thirds, 4+ scroll at 112pt. Loading shimmer is laid out as 3 tiles (130pt), so a 1- or 4+-tile result changes height once.
-- New info rows (hours expandable, address, price + category, static map) only render with data. Phone/website are NOT rows: their pills already show whenever the data exists.
-- Guesthouse New York missing Website/Call: `PlaceDataAssembler.merge` took the backend overlay wholesale, so a nil/blank `phone`/`website` in the `/search/place-details` response (run for every selection via `fetchFreshDetailsInBackground` and the photo fallback) erased the values from the stored place row. merge now backfills phone, website, menu, social, price and address from the base when the overlay is nil/blank. Not reproduced against the live API (unverified which response was blank).
-- Unverified visually (no simulator): detent animation when the large detent grows while open, snapshot rendering, 40pt row spacing.
-

@@ -2,40 +2,32 @@
 //  ExplorePlaceDestinationView.swift
 //  loc
 //
-//  A place page pushed inside the Explore sheet. The page draws its own title row (back chevron inline),
-//  so the sheet's strip shows only the grabber, and the sheet is sized to the page's content.
+//  A place page pushed inside the Explore sheet; publishes the place's name as the sheet strip's title.
 //
 
 import SwiftUI
 
-/// Place detail page that hides the sheet's strip title and sizes the sheet to its content.
+/// Place detail page that reports its header (back + place name) to the sheet's strip.
 struct ExplorePlaceDestinationView: View {
     let placeId: String
     let onHeader: (TabSheetHeader) -> Void
     let onBack: () -> Void
-    /// Reports the page's content height to the sheet (nil when the page leaves the screen).
-    let onContentHeight: (CGFloat?) -> Void
 
-    @StateObject private var metrics = PlaceDetailSheetMetrics()
+    @EnvironmentObject private var detailPlaceViewModel: DetailPlaceViewModel
 
-    var body: some View {
-        PlaceDetailViewInNavigation(
-            placeId: placeId,
-            minSheetHeight: 250,
-            shouldAnimateMap: true,
-            onBack: onBack,
-            onContentMetrics: { metrics.report($0) }
-        )
-        .onAppear {
-            publishHeader()
-            onContentHeight(metrics.metrics.contentHeight)
-        }
-        .onDisappear { onContentHeight(nil) }
-        .onReceive(metrics.$metrics) { onContentHeight($0.contentHeight) }
+    /// The place's display name once it is known, else empty.
+    private var title: String {
+        detailPlaceViewModel.places[placeId]?.displayName ?? ""
     }
 
-    /// Tells the sheet this destination draws its own title row.
+    var body: some View {
+        PlaceDetailViewInNavigation(placeId: placeId, minSheetHeight: 250, shouldAnimateMap: true)
+            .onAppear { publishHeader() }
+            .onChange(of: title) { _, _ in publishHeader() }
+    }
+
+    /// Sends the place's header to the sheet's strip.
     private func publishHeader() {
-        onHeader(TabSheetHeader(id: "place-\(placeId)", title: "", creator: nil, detail: nil, onBack: onBack, onShare: nil, isInline: true))
+        onHeader(TabSheetHeader(id: "place-\(placeId)", title: title, creator: nil, detail: nil, onBack: onBack, onShare: nil))
     }
 }

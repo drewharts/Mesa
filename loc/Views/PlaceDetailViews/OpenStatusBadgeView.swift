@@ -15,7 +15,7 @@ struct OpenStatusBadgeView: View {
     
     let status: OpenStatus
     var onTap: (() -> Void)? = nil
-    /// Optional secondary text shown after the status, e.g. "Closes 11 PM".
+    /// Optional secondary text shown inside the pill, e.g. "Closes 11 PM".
     var detailText: String? = nil
 
     private var label: String {
@@ -25,39 +25,66 @@ struct OpenStatusBadgeView: View {
     }
     
     // MARK: - Body
-
+    
     var body: some View {
         if status.shouldDisplay {
             Button(action: { onTap?() }) {
                 HStack(spacing: 4) {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: 6, height: 6)
                     Text(label)
-                        .font(.system(size: 12))
-                        .foregroundColor(.gray)
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .foregroundColor(textColor)
                         .lineLimit(1)
-                        .truncationMode(.tail)
+                        .fixedSize(horizontal: true, vertical: false)
+                    
+                    // Show chevron if tappable
+                    if onTap != nil {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundColor(textColor.opacity(0.8))
+                    }
                 }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(backgroundColor)
+                .cornerRadius(6)
+                .fixedSize()
             }
             .buttonStyle(.plain)
         }
     }
-
+    
     // MARK: - Computed Properties
     
-    private var dotColor: Color {
+    private var textColor: Color {
         switch status {
         case .open, .alwaysOpen:
-            return .green
+            return .white
         case .closingSoon:
-            return .orange
+            return .white
         case .openingSoon:
-            return .blue
+            return .white
         case .closed:
-            return .red
+            return .white
         case .temporarilyClosed, .permanentlyClosed:
-            return .gray
+            return .white
+        case .unknown:
+            return .clear
+        }
+    }
+    
+    private var backgroundColor: Color {
+        switch status {
+        case .open, .alwaysOpen:
+            return Color.green
+        case .closingSoon:
+            return Color.orange
+        case .openingSoon:
+            return Color.blue
+        case .closed:
+            return Color.red.opacity(0.8)
+        case .temporarilyClosed, .permanentlyClosed:
+            return Color.gray
         case .unknown:
             return .clear
         }

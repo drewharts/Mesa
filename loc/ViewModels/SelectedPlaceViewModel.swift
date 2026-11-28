@@ -27,9 +27,6 @@ class SelectedPlaceViewModel: ObservableObject {
     let metadata: PlaceMetadataViewModel
     let creation: PlaceCreationViewModel
 
-    /// Measured place detail content for the system place sheet, which sizes its detents from it.
-    let sheetMetrics = PlaceDetailSheetMetrics()
-
     // MARK: - Published State
 
     /// Error message shown when a place cannot be resolved (e.g. MKMapItem not found in backend).
