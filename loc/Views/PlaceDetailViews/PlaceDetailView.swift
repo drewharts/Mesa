@@ -67,6 +67,7 @@ struct PlaceDetailView: View {
         .frame(maxWidth: .infinity)
         .ignoresSafeArea(edges: [.bottom, .horizontal])
         .onAppear(perform: handleAppear)
+        .onDisappear { selectedPlaceVM.sheetMetrics.reset() }
         .alert(isPresented: $showNoPhoneNumberAlert) {
             noPhoneNumberAlert
         }
@@ -164,7 +165,8 @@ struct PlaceDetailView: View {
             onAddToList: { showListSelection = true },
             onAddReview: { showCreatePost = true },
             onCreatePlace: { showCreatePlace = true },
-            onPlaceChanged: handlePlaceNavigation
+            onPlaceChanged: handlePlaceNavigation,
+            onContentMetrics: { selectedPlaceVM.sheetMetrics.report($0) }
         )
         .environmentObject(userProfileNavigationViewModel)
         .environmentObject(detailPlaceViewModel)

@@ -26,6 +26,8 @@ struct TabSheetHeader {
     let onBack: () -> Void
     /// Share action; nil hides the share button.
     let onShare: (() -> Void)?
+    /// True when the destination draws its own title row (place detail): the strip shows only the grabber.
+    var isInline: Bool = false
     /// "Find a table" action; non-nil shows the compact button trailing the detail line.
     var onFindTable: (() -> Void)? = nil
 

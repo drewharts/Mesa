@@ -38,12 +38,7 @@ struct PlaceInfoSection: View {
         VStack(alignment: .leading, spacing: 6) {
             ratingRow
             if let summaryText {
-                Text(summaryText)
-                    .font(.footnote)
-                    .foregroundColor(.black)
-                    .lineLimit(2)
-                    .lineSpacing(0)
-                    .fixedSize(horizontal: false, vertical: true)
+                ExpandableSummaryText(text: summaryText)
             }
             actionRow
             if let waitInfo {

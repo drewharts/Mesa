@@ -25,10 +25,21 @@ struct AboutTabContent: View {
     /// Callback to manually refresh place data
     var onRefresh: (() -> Void)? = nil
 
+    /// Live open status and its "Closes 11 PM" text, for the hours row.
+    var openStatus: OpenStatus = .unknown
+    var openStatusChangeText: String? = nil
+
+    /// Category label shown next to the price level.
+    var categoryText: String? = nil
+
+    /// Opens the place in Maps (address row and map snapshot).
+    var onOpenMaps: () -> Void = {}
+
     // MARK: - View-Owned Presentation State
     @StateObject private var insightsViewModel = PlaceInsightsViewModel()
     @StateObject private var reservationViewModel = ReservationViewModel()
     @StateObject private var damnlinesWaitViewModel = DamnlinesWaitViewModel()
+    @StateObject private var rowsViewModel = PlaceDetailRowsViewModel()
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -50,6 +61,18 @@ struct AboutTabContent: View {
             // 2. Friends first + "People order" from TikTok mentions
             if insightsViewModel.hasContent {
                 PlaceInsightsSection(viewModel: insightsViewModel)
+            }
+
+            // 2b. Compact hours / address / price rows and the static map (each collapses without data)
+            if let place = viewModel.place {
+                PlaceDetailInfoRowsView(
+                    place: place,
+                    openStatus: openStatus,
+                    openStatusChangeText: openStatusChangeText,
+                    categoryText: categoryText,
+                    onOpenMaps: onOpenMaps,
+                    viewModel: rowsViewModel
+                )
             }
 
             // 3. User's private note (only shown if note exists)
