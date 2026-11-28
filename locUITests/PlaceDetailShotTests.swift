@@ -26,9 +26,9 @@ final class PlaceDetailShotTests: XCTestCase {
     private let genkiId = "62880881-793E-4D42-8094-F9E1C7EFD353"
     private let guesthouseId = "6FF10E7A-60E2-4D77-B7A8-7BBAC6F8D2FC"
 
-    func testSparseDirect() throws { try capture(prefix: "sparse", scene: "place:\(guesthouseId):Guesthouse New York", handleY: 0.715) }
-    func testRichDirect() throws { try capture(prefix: "rich", scene: "place:\(genkiId):Genki Omakase", handleY: 0.715) }
-    func testSparseExplore() throws { try capture(prefix: "sparseTab", scene: "exploreplace:\(guesthouseId)", handleY: 0.0) }
+    func testSparseDirect() throws { try capture(prefix: "10_sparse", scene: "place:\(guesthouseId):Guesthouse New York", handleY: 0.715) }
+    func testRichDirect() throws { try capture(prefix: "20_rich", scene: "place:\(genkiId):Genki Omakase", handleY: 0.715) }
+    func testSparseExplore() throws { try capture(prefix: "30_sparseTab", scene: "exploreplace:\(guesthouseId)", handleY: 0.0) }
 
     private func capture(prefix: String, scene: String, handleY: CGFloat) throws {
         let env = ProcessInfo.processInfo.environment
