@@ -9,7 +9,7 @@
 import XCTest
 
 final class PlaceDetailShotTests: XCTestCase {
-    private let placeId = "62880881-793E-4D42-8094-F9E1C7EFD353"
+
 
     override func setUpWithError() throws {
         continueAfterFailure = true
@@ -23,31 +23,32 @@ final class PlaceDetailShotTests: XCTestCase {
         }
     }
 
-    func testPlaceDetailLayout() throws {
+    private let genkiId = "62880881-793E-4D42-8094-F9E1C7EFD353"
+    private let guesthouseId = "6FF10E7A-60E2-4D77-B7A8-7BBAC6F8D2FC"
+
+    func testSparseDirect() throws { try capture(prefix: "sparse", scene: "place:\(guesthouseId):Guesthouse New York", handleY: 0.715) }
+    func testRichDirect() throws { try capture(prefix: "rich", scene: "place:\(genkiId):Genki Omakase", handleY: 0.715) }
+    func testSparseExplore() throws { try capture(prefix: "sparseTab", scene: "exploreplace:\(guesthouseId)", handleY: 0.0) }
+
+    private func capture(prefix: String, scene: String, handleY: CGFloat) throws {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
         app.launchArguments += ["-MesaScreenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launchEnvironment["MESA_SCREENSHOT_SCENE"] = "place:\(placeId):Genki Omakase"
+        app.launchEnvironment["MESA_SCREENSHOT_SCENE"] = scene
         app.launchEnvironment["MESA_DEMO_EMAIL"] = env["MESA_DEMO_EMAIL"] ?? ""
         app.launchEnvironment["MESA_DEMO_PASSWORD"] = env["MESA_DEMO_PASSWORD"] ?? ""
         app.launch()
-        waitForScene(in: app)
-        sleep(6)
+        waitForScene(in: app, kind: String(scene.split(separator: ":").first ?? "place"))
+        sleep(10)
         waitForImages(in: app)
-        attach("01_initial", app: app)
+        attach("\(prefix)_1_peek", app: app)
 
-        let handle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.715))
-        handle.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
-        sleep(3)
+        let startY: CGFloat = handleY > 0 ? handleY : 0.62
+        let handle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
+        handle.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)))
+        sleep(4)
         waitForImages(in: app)
-        attach("02_expanded", app: app)
-        sleep(2)
-
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
-        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
-        sleep(3)
-        waitForImages(in: app)
-        attach("03_scrolled", app: app)
+        attach("\(prefix)_2_large", app: app)
         app.terminate()
     }
 
@@ -71,12 +72,12 @@ final class PlaceDetailShotTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH[c] 'Loading'")).count > 0
     }
 
-    private func waitForScene(in app: XCUIApplication) {
+    private func waitForScene(in app: XCUIApplication, kind: String) {
         let deadline = Date().addingTimeInterval(150)
         var idle = 0
         while Date() < deadline {
             if let value = readiness(in: app) {
-                let ready = value.contains("scene=place") && value.contains("shimmer=0") && value.contains("images=1")
+                let ready = value.contains("scene=\(kind)") && value.contains("shimmer=0") && value.contains("images=1")
                     && value.contains("pfp=1") && !isLoading(app)
                 idle = ready ? idle + 1 : 0
                 if idle >= 3 { return }

@@ -140,6 +140,10 @@ enum ScreenshotMode {
             await present(.list(listId: arg))
             ListMapSheetViewModel.shared.requestDetent(.peek, trigger: "screenshot")
         case "trips": await openTrip(id: arg)
+        case "exploreplace":
+            AppTabRouter.shared.select(.explore)
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            NotificationCenter.default.post(name: .mesaScreenshotOpenExplorePlace, object: nil, userInfo: ["placeId": arg])
         case "place":
             let name = parts.count > 2 ? parts[2] : "Place"
             var components = URLComponents(string: "loc://place/\(arg)")
@@ -166,5 +170,10 @@ enum ScreenshotMode {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
         }
     }
+}
+
+extension Notification.Name {
+    /// Screenshot mode: push a place's detail page onto the Explore sheet's stack.
+    static let mesaScreenshotOpenExplorePlace = Notification.Name("mesaScreenshotOpenExplorePlace")
 }
 #endif
