@@ -55,7 +55,8 @@ struct ExploreTabView: View {
                     onPlaceTap: { navigation.openPlace($0) },
                     onUserTap: { navigation.openProfile($0) },
                     onHeader: { navigation.setHeader($0) },
-                    onBack: { navigation.pop() }
+                    onBack: { navigation.pop() },
+                    onPlaceContentHeight: { navigation.setPlaceContentHeight($0) }
                 )
             }
         }

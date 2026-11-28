@@ -173,6 +173,7 @@ enum PlaceDataAssembler {
         if merged.openHours == nil || merged.openHours?.isEmpty == true {
             merged.openHours = base.openHours
         }
+        backfillContactFields(of: &merged, from: base)
 
         // Keep the richer photo set: a backend overlay that only has a thumbnail
         // must not wipe stored review / place photos already on the base.
@@ -182,6 +183,24 @@ enum PlaceDataAssembler {
         }
 
         return merged
+    }
+
+    /// Keeps the base's phone, website, menu, social and price values when the overlay has none (nil or blank),
+    /// so a thin backend response cannot erase what the stored place row already had.
+    private static func backfillContactFields(of merged: inout DetailPlace, from base: DetailPlace) {
+        merged.phone = nonBlank(merged.phone) ?? base.phone
+        merged.websiteUrl = nonBlank(merged.websiteUrl) ?? base.websiteUrl
+        merged.menuUrl = nonBlank(merged.menuUrl) ?? base.menuUrl
+        merged.Instagram = nonBlank(merged.Instagram) ?? base.Instagram
+        merged.X = nonBlank(merged.X) ?? base.X
+        merged.priceLevel = nonBlank(merged.priceLevel) ?? base.priceLevel
+        merged.address = nonBlank(merged.address) ?? base.address
+    }
+
+    /// The string when it has visible characters, otherwise nil.
+    private static func nonBlank(_ text: String?) -> String? {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
     }
 
     // MARK: - Enrichment Check

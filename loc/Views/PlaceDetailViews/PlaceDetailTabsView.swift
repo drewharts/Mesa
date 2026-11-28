@@ -32,6 +32,12 @@ struct PlaceDetailTabsView: View {
 
     /// Callback when user changes a video's place association - parent should navigate to new place
     var onPlaceChanged: ((DetailPlace) -> Void)?
+
+    /// Shows a back chevron at the left of the title row (tab-sheet path); nil in the system sheet.
+    var onBack: (() -> Void)?
+
+    /// Receives the measured content height and strip height so the host sheet can size itself.
+    var onContentMetrics: ((PlaceDetailContentMetrics) -> Void)?
     
     // MARK: - Story Card ViewModel
     @StateObject private var placeStoryCardVM = PlaceStoryCardViewModel()
@@ -58,6 +64,10 @@ struct PlaceDetailTabsView: View {
             }
             .padding(.top, 6)
             .padding(.bottom, 12)
+            .reportsPlaceDetailContentHeight()
+        }
+        .onPreferenceChange(PlaceDetailMetricsKey.self) { metrics in
+            onContentMetrics?(metrics)
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -151,6 +161,7 @@ struct PlaceDetailTabsView: View {
     
     private var headerRow: some View {
         HStack(alignment: .center, spacing: 4) {
+            backButton
             Button(action: {
                 viewModel.openGoogleMaps()
             }) {
@@ -192,6 +203,12 @@ struct PlaceDetailTabsView: View {
         }
     }
 
+    /// Back chevron inline at the left of the title (only when hosted in the tab sheet).
+    @ViewBuilder
+    private var backButton: some View {
+        if let onBack { PlaceDetailBackButton(onBack: onBack) }
+    }
+
     // MARK: - Sections
 
     /// Title row, save banner and meta/status block.
@@ -224,7 +241,11 @@ struct PlaceDetailTabsView: View {
                 onAddPost: onAddReview,
                 onEditNote: { showingNoteSheet = true },
                 isRefreshing: viewModel.isRefreshing,
-                onRefresh: viewModel.manualRefresh
+                onRefresh: viewModel.manualRefresh,
+                openStatus: viewModel.openStatus,
+                openStatusChangeText: viewModel.openStatusChangeText,
+                categoryText: viewModel.restaurantType,
+                onOpenMaps: viewModel.openGoogleMaps
             )
             PlacePostsView(viewModel: viewModel.postsViewModel)
                 .environmentObject(selectedPlaceVM)
