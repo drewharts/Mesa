@@ -18,7 +18,7 @@ Drew: "better use of space, do we need tabs, photos farther up, less white space
 `unit-tests` all pass.** `ui-smoke` is skipped on testflight runs (and is `continue-on-error` anyway); it still runs on
 `feature/**` pushes. `checks.yml` no longer triggers on pushes to `testflight` (it would run twice); it triggers on
 `feature/**` pushes, `workflow_dispatch` and `workflow_call`. A failing gate shows as a red `checks / <job>` in the
-TestFlight run; fix the cause (see "CI hard checks"), do not remove the `needs`. Build number is still 1000 + run number
+TestFlight run; fix the cause (see "CI hard checks"), do not remove the `needs`. Build number is now time-based (see version-bump skill)
 (`vars.BUILD_NUMBER_OFFSET`), so a gated-out run burns a number. Open: promote ui-smoke to a gate once stable;
 `TEST_ACCOUNT` secret for signed-in flows; skill replay testing.
 
