@@ -26,7 +26,19 @@ struct ExploreTabView: View {
 
     @State private var activeShortcut: ExploreShortcut?
 
-    var body: some View { analyticsBody.analyticsScreen("Explore") }
+    var body: some View { screenshotHooked(analyticsBody.analyticsScreen("Explore")) }
+
+    /// DEBUG screenshot mode only: lets the "exploreplace" scene push a place page onto the stack.
+    @ViewBuilder
+    private func screenshotHooked<V: View>(_ content: V) -> some View {
+        #if DEBUG
+        content.onReceive(NotificationCenter.default.publisher(for: .mesaScreenshotOpenExplorePlace)) { note in
+            if let id = note.userInfo?["placeId"] as? String { navigation.openPlace(id) }
+        }
+        #else
+        content
+        #endif
+    }
 
     private var analyticsBody: some View {
         NavigationStack(path: $navigation.path) {
