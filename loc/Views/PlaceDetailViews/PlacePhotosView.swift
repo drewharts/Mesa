@@ -64,8 +64,8 @@ struct PlacePhotosView: View {
                         await viewModel.deleteExternalReviewPhoto(url: item.url)
                     }
                 },
-                photosViewModel: viewModel,
-                layout: layout
+                layout: layout,
+                photosViewModel: viewModel
             )
         } else if viewModel.isAnyPhotosLoading {
             photoShimmerPlaceholder
