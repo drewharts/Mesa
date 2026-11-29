@@ -18,6 +18,8 @@ struct ExternalVideosSection: View {
 
     /// Callback when user changes the place association - parent should navigate to new place
     var onPlaceChanged: ((DetailPlace) -> Void)?
+    /// When false, Help Improve Detection is left to the parent (so Write a Review can sit between them).
+    var showsFlagging: Bool = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -67,7 +69,7 @@ struct ExternalVideosSection: View {
                 .padding(.top, 15)
 
                 // Place Flagging - shown when external videos are visible
-                if let place = selectedPlace {
+                if showsFlagging, let place = selectedPlace {
                     PlaceFlaggingView(
                         place: place,
                         videos: viewModel.videos,

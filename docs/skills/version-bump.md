@@ -12,8 +12,8 @@ Mesa versions are decimal strings in the 5.xx series (`5.07`, next `5.08`).
 `sed -i 's/MARKETING_VERSION = 5.07;/MARKETING_VERSION = 5.08;/' loc.xcodeproj/project.pbxproj`, then `grep -n MARKETING_VERSION loc.xcodeproj/project.pbxproj` to confirm only `1.0` and the new version remain.
 
 ## Build numbers
-- `testflight` branch push -> `.github/workflows/testflight.yml` -> build number = `1000 + run_number` (`vars.BUILD_NUMBER_OFFSET` can override).
-- `appstore.yml` (manual dispatch from main) -> build number `2000 + run_number`; it reads the version from the Release build settings and runs `ci/asc_submit.py <version> <build> release_notes_<version>.txt`.
+- `testflight` branch push -> `.github/workflows/testflight.yml` -> build number = minutes since 2026-11-01 UTC + 3000 (shared time-based scheme; the old 1000+run and 2000+run schemes are retired because TestFlight 1174 sorted below App Store build 2021).
+- `appstore.yml` (manual dispatch from main) -> build number from the same shared time-based formula; it reads the version from the Release build settings and runs `ci/asc_submit.py <version> <build> release_notes_<version>.txt`.
 
 ## CI checks
 - `checks.yml` `version` job compares `MARKETING_VERSION` to `ci/last_released_version.txt` (the last version Apple approved; falls back to this file when App Store Connect is unavailable) and fails if it is not greater.

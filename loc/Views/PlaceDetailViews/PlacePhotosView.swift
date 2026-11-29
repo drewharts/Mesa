@@ -12,6 +12,8 @@ struct PlacePhotosView: View {
     @ObservedObject var viewModel: PlacePhotosViewModel
 
     let onPhotoTapped: ([String], Int) -> Void
+    /// `.horizontal` is a single scrolling row (used under the hours pill so the collage does not bury the rest of the sheet).
+    var layout: ModernPhotoGallery.Layout = .collage
 
     @State private var fullscreenVideoURL: URL?
 
@@ -49,6 +51,7 @@ struct PlacePhotosView: View {
         if !displayItems.isEmpty {
             ModernPhotoGallery(
                 items: displayItems,
+                layout: layout,
                 onImageTapped: { index in
                     let allURLs = viewModel.combinedPhotoURLs
                     onPhotoTapped(allURLs, index)
@@ -71,11 +74,11 @@ struct PlacePhotosView: View {
 
     // MARK: - Shimmer Placeholder
 
-    /// Shimmer placeholder matching the ModernPhotoGallery layout (hero + double row).
+    /// Shimmer placeholder matching the current gallery layout.
     private var photoShimmerPlaceholder: some View {
         ShimmerView()
             .frame(maxWidth: .infinity)
-            .frame(height: 280)
+            .frame(height: layout == .horizontal ? 200 : 280)
             .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 

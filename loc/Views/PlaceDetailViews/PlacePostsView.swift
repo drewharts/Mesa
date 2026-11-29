@@ -10,6 +10,8 @@ import SwiftUI
 struct PlacePostsView: View {
     @ObservedObject var viewModel: PlacePostsViewModel
     let onAddPost: () -> Void
+    /// When false, the "Share something..." composer is omitted (Write a Review lives elsewhere).
+    var showsComposer: Bool = true
     
     @EnvironmentObject var selectedPlaceVM: SelectedPlaceViewModel
     @EnvironmentObject var userProfileNavigationVM: UserProfileNavigationViewModel
@@ -17,22 +19,25 @@ struct PlacePostsView: View {
     var body: some View {
         ScrollViewReader { scrollProxy in
             VStack(spacing: 24) {
-                // Action Buttons Row
-                postActionButtons
-                
+                if showsComposer {
+                    postActionButtons
+                }
+
                 switch viewModel.loadingState {
                 case .loading:
-                    ProgressView()
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                    
+                    if showsComposer {
+                        ProgressView()
+                            .padding()
+                            .frame(maxWidth: .infinity)
+                    }
+
                 case .loaded:
                     if viewModel.hasPosts {
                         PlacePostsListView(
                             viewModel: viewModel,
                             scrollProxy: scrollProxy
                         )
-                    } else {
+                    } else if showsComposer {
                         emptyStateView
                     }
                     

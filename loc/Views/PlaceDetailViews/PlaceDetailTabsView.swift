@@ -3,7 +3,8 @@
 //  loc
 //
 //  Created by Andrew Hartsfield II on 1/9/25.
-//  Renamed from MinPlaceDetailView to better describe tabbed content view.
+//  Renamed from MinPlaceDetailView. One scrolling sheet: photos sit under the hours pill,
+//  Write a Review sits under Videos, and Feed posts replace the old photo block at the bottom.
 //
 
 import SwiftUI
@@ -54,10 +55,26 @@ struct PlaceDetailTabsView: View {
                     quickSaveBannerView(message)
                 }
                 infoRow
-                
-                tabBar
-                tabContent
+
+                PlacePhotosView(
+                    viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
+                    onPhotoTapped: onPhotoTapped,
+                    layout: .horizontal
+                )
+                .padding(.bottom, 12)
+
+                aboutContent
                     .transaction { $0.animation = nil }
+
+                if viewModel.postsViewModel.hasPosts {
+                    PlacePostsView(
+                        viewModel: viewModel.postsViewModel,
+                        onAddPost: onAddReview,
+                        showsComposer: false
+                    )
+                    .environmentObject(selectedPlaceVM)
+                    .environmentObject(userProfileNavigationVM)
+                }
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
@@ -188,6 +205,7 @@ struct PlaceDetailTabsView: View {
                 .accessibilityIdentifier("place.detail.save")
 
                 shareButton
+                noteButton
             }
         }
         .padding(.bottom, 3)
@@ -318,78 +336,34 @@ struct PlaceDetailTabsView: View {
         .padding(.bottom, 10)
     }
     
-    // MARK: - Tab Bar (Extracted for compiler performance)
-    
-    private var tabBar: some View {
-        HStack(spacing: 12) {
-            tabButton(title: "ABOUT", tab: DetailTab.about)
-            tabButton(title: "FEED", tab: DetailTab.reviews)
-            
-            Spacer()
-            
-            // Private Note Button
-            Button(action: {
-                showingNoteSheet = true
-            }) {
-                Image(systemName: "note.text")
-                    .font(.body)
-                    .foregroundColor(.gray)
-                    .frame(width: 32, height: 32)
-                    .background(Color.gray.opacity(0.1))
-                    .cornerRadius(16)
-            }
-            .accessibilityIdentifier("place.detail.note")
-        }
-        .padding(.bottom, 10)
-    }
-    
-    private func tabButton(title: String, tab: DetailTab) -> some View {
+    // MARK: - Note Button (was on the About/Feed tab bar)
+
+    private var noteButton: some View {
         Button(action: {
-            viewModel.selectTab(tab)
+            showingNoteSheet = true
         }) {
-            Text(title)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundColor(.black)
-                .padding(.bottom, 5)
-                .overlay(
-                    Group {
-                        if viewModel.selectedTab == tab {
-                            Rectangle()
-                                .fill(Color.blue)
-                                .frame(height: 3)
-                                .offset(y: 6)
-                        }
-                    },
-                    alignment: .bottom
-                )
+            Image(systemName: "note.text")
+                .font(.body)
+                .foregroundColor(.gray)
+                .frame(width: 32, height: 32)
+                .background(Color.gray.opacity(0.1))
+                .cornerRadius(16)
         }
+        .accessibilityIdentifier("place.detail.note")
     }
-    
-    // MARK: - Tab Content (Extracted for compiler performance)
-    
-    @ViewBuilder
-    private var tabContent: some View {
-        switch viewModel.selectedTab {
-        case .about:
-            AboutTabContent(
-                viewModel: viewModel.aboutTabViewModel,
-                onPhotoTapped: onPhotoTapped,
-                onAddPost: onAddReview,
-                onPlaceChanged: onPlaceChanged,
-                isRefreshing: viewModel.isRefreshing,
-                onRefresh: viewModel.manualRefresh
-            )
-            .environmentObject(profile)
-            .environmentObject(userSession)
-        case .reviews:
-            PlacePostsView(
-                viewModel: viewModel.postsViewModel,
-                onAddPost: onAddReview
-            )
-            .environmentObject(selectedPlaceVM)
-            .environmentObject(userProfileNavigationVM)
-        }
+
+    // MARK: - About Content (rating, actions, videos, write review, help improve)
+
+    private var aboutContent: some View {
+        AboutTabContent(
+            viewModel: viewModel.aboutTabViewModel,
+            onAddPost: onAddReview,
+            onPlaceChanged: onPlaceChanged,
+            isRefreshing: viewModel.isRefreshing,
+            onRefresh: viewModel.manualRefresh
+        )
+        .environmentObject(profile)
+        .environmentObject(userSession)
     }
     
     // MARK: - Dynamic Sheet Height

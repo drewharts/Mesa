@@ -13,6 +13,8 @@ struct PlaceInfoSection: View {
     var isRefreshing: Bool = false
     var onRefresh: (() -> Void)? = nil
     var onAddPost: (() -> Void)? = nil
+    /// When false, the Write a Review field is omitted so the parent can place it later.
+    var showsWriteReview: Bool = true
     /// Short AI take (vibe + tips); replaces the generic description when available.
     var takeText: String? = nil
     /// Reservation link (Resy/OpenTable/...) when available; the button is hidden otherwise.
@@ -103,7 +105,7 @@ struct PlaceInfoSection: View {
                 .padding(.bottom, 12)
 
             // Prominent, always-visible review CTA (not buried in the scrollable row below)
-            if let onAddPost {
+            if showsWriteReview, let onAddPost {
                 GlassComposerButton(icon: "square.and.pencil", text: "Write a Review", action: onAddPost)
                     .accessibilityIdentifier("place.detail.writeReview")
                     .padding(.bottom, hasActionButtons ? 10 : 12)
