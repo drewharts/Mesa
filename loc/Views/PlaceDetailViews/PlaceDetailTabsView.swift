@@ -32,6 +32,8 @@ struct PlaceDetailTabsView: View {
 
     /// Callback when user changes a video's place association - parent should navigate to new place
     var onPlaceChanged: ((DetailPlace) -> Void)?
+    /// Inline back chevron on the title row; nil hides it (map sheet with no page to pop).
+    var onBack: (() -> Void)? = nil
     
     // MARK: - Story Card ViewModel
     @StateObject private var placeStoryCardVM = PlaceStoryCardViewModel()
@@ -170,7 +172,21 @@ struct PlaceDetailTabsView: View {
     // MARK: - Header Row (Extracted for compiler performance)
     
     private var headerRow: some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .top, spacing: 8) {
+            if let onBack {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .frame(width: 32, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("place.detail.back")
+                // 34pt matches one line of .largeTitle so the chevron sits level with the first line.
+                .padding(.top, 2)
+            }
+
             Button(action: {
                 viewModel.openGoogleMaps()
             }) {
@@ -178,10 +194,11 @@ struct PlaceDetailTabsView: View {
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .foregroundColor(.black)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
-
-            Spacer()
 
             if viewModel.isDroppedPin {
                 Button(action: { onCreatePlace?() }) {
@@ -195,6 +212,7 @@ struct PlaceDetailTabsView: View {
                         .cornerRadius(20)
                 }
                 .accessibilityIdentifier("place.detail.createPlace")
+                .padding(.top, 2)
             } else {
                 Button(action: handleBookmarkTap) {
                     Image(systemName: viewModel.isPlaceInList ? "bookmark.fill" : "bookmark")
@@ -203,9 +221,12 @@ struct PlaceDetailTabsView: View {
                         .frame(width: 32, height: 32)
                 }
                 .accessibilityIdentifier("place.detail.save")
+                .padding(.top, 2)
 
                 shareButton
+                    .padding(.top, 2)
                 noteButton
+                    .padding(.top, 2)
             }
         }
         .padding(.bottom, 3)

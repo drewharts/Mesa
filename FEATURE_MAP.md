@@ -870,6 +870,7 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `onboarding.photo.choose` | `loc/Views/Onboarding/ProfilePhotoOnboardingView.swift:183` | Choose/Change Photo button | onboarding-photo |
 | `onboarding.suggested.done` | `loc/Views/Onboarding/SuggestedProfilesPopupView.swift:37` | Done button | onboarding-suggested |
 | `place.detail.call` | `loc/Views/PlaceDetailViews/PlaceInfoSection.swift:168` | Call button | place-detail |
+| `place.detail.back` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift` | Inline back chevron on the title row | place-detail |
 | `place.detail.createPlace` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:180` | Create Place button (dropped pin) | place-detail |
 | `place.detail.note` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:341` | Private note button | place-detail |
 | `place.detail.reserve` | `loc/Views/PlaceDetailViews/PlaceInfoSection.swift:123` | Reserve button | place-detail |
