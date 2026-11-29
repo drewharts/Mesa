@@ -77,12 +77,10 @@ struct AboutTabContent: View {
             .environmentObject(profile)
             .environmentObject(userSession)
 
-            if let onAddPost {
-                GlassComposerButton(icon: "square.and.pencil", text: "Write a Review", action: onAddPost)
-                    .accessibilityIdentifier("place.detail.writeReview")
-                    .padding(.top, 15)
-                    .padding(.bottom, 12)
-            }
+            GlassComposerButton(icon: "square.and.pencil", text: "Write a Review", action: onAddPost)
+                .accessibilityIdentifier("place.detail.writeReview")
+                .padding(.top, 15)
+                .padding(.bottom, 12)
 
             if viewModel.externalVideosViewModel.hasVideos, let place = viewModel.place {
                 PlaceFlaggingView(
