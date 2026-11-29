@@ -51,7 +51,6 @@ struct PlacePhotosView: View {
         if !displayItems.isEmpty {
             ModernPhotoGallery(
                 items: displayItems,
-                layout: layout,
                 onImageTapped: { index in
                     let allURLs = viewModel.combinedPhotoURLs
                     onPhotoTapped(allURLs, index)
@@ -65,7 +64,8 @@ struct PlacePhotosView: View {
                         await viewModel.deleteExternalReviewPhoto(url: item.url)
                     }
                 },
-                photosViewModel: viewModel
+                photosViewModel: viewModel,
+                layout: layout
             )
         } else if viewModel.isAnyPhotosLoading {
             photoShimmerPlaceholder
