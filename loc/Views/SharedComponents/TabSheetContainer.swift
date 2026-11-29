@@ -30,6 +30,8 @@ struct TabSheetContainer<Content: View>: View {
     private let minimumHeight: CGFloat = 60
     private let headerHeight: CGFloat = 60
     private let pushedDetailHeaderHeight: CGFloat = 90
+    /// Grabber only, used when the pushed destination draws its own back + title.
+    private let grabberOnlyHeaderHeight: CGFloat = 22
     private let bottomMargin: CGFloat = 24
     /// Tab bar height plus home-indicator area, used until the bar's position has been measured.
     private let fallbackBarClearance: CGFloat = 96
@@ -80,29 +82,38 @@ struct TabSheetContainer<Content: View>: View {
                 .frame(width: 36, height: 5)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
-            ZStack(alignment: .topLeading) {
-                if let pushed {
-                    TabSheetHeaderContent(header: pushed)
-                        .id(pushed.id)
-                        .transition(.opacity.combined(with: .offset(x: 12)))
-                } else {
-                    Text(title)
-                        .font(.title2.weight(.bold))
-                        .padding(.horizontal, 16)
-                        .accessibilityAddTraits(.isHeader)
-                        .transition(.opacity)
+            if pushed?.hidesStripContent != true {
+                ZStack(alignment: .topLeading) {
+                    if let pushed {
+                        TabSheetHeaderContent(header: pushed)
+                            .id(pushed.id)
+                            .transition(.opacity.combined(with: .offset(x: 12)))
+                    } else {
+                        Text(title)
+                            .font(.title2.weight(.bold))
+                            .padding(.horizontal, 16)
+                            .accessibilityAddTraits(.isHeader)
+                            .transition(.opacity)
+                    }
                 }
+                .padding(.top, 6)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                Spacer(minLength: 0)
             }
-            .padding(.top, 6)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            Spacer(minLength: 0)
         }
-        .frame(height: pushed?.hasDetailLine == true ? pushedDetailHeaderHeight : headerHeight)
+        .frame(height: headerHeight(for: pushed))
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipped()
         .contentShape(Rectangle())
         .animation(.easeInOut(duration: 0.2), value: pushed?.id)
         .gesture(dragGesture(containerHeight: containerHeight))
+    }
+
+    /// Height of the fixed strip: grabber only, grabber + title, or grabber + title + detail line.
+    private func headerHeight(for pushed: TabSheetHeader?) -> CGFloat {
+        if pushed?.hidesStripContent == true { return grabberOnlyHeaderHeight }
+        if pushed?.hasDetailLine == true { return pushedDetailHeaderHeight }
+        return headerHeight
     }
 
     private func dragGesture(containerHeight: CGFloat) -> some Gesture {
