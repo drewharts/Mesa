@@ -171,4 +171,9 @@ enum ScreenshotMode {
         }
     }
 }
+
+extension Notification.Name {
+    /// Screenshot mode: push a place's detail page onto the Explore sheet's stack.
+    static let mesaScreenshotOpenExplorePlace = Notification.Name("mesaScreenshotOpenExplorePlace")
+}
 #endif
