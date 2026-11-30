@@ -8,7 +8,7 @@
 
 import SwiftUI
 
-/// Pushed from Explore: the list's place tiles; its header (back, title, share, creator chip) lives in the sheet's strip.
+/// Pushed from Explore: the list's place tiles; its header (back, title, save, share, creator chip) lives in the sheet's strip.
 struct ExploreListDetailView: View {
     @StateObject private var viewModel: ExploreListDetailViewModel
     let onOpenPlace: (String) -> Void
@@ -64,6 +64,8 @@ struct ExploreListDetailView: View {
         }
         .onChange(of: viewModel.countLabel) { _, _ in publishHeader() }
         .onChange(of: viewModel.showsFindTable) { _, _ in publishHeader() }
+        .onChange(of: viewModel.isSaved) { _, _ in publishHeader() }
+        .onChange(of: viewModel.savedLists.isAvailable) { _, _ in publishHeader() }
     }
 
     /// Sends the list's current header to the sheet's strip.

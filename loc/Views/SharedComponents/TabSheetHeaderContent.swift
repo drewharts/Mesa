@@ -3,7 +3,7 @@
 //  loc
 //
 //  DUMB Component: the pushed-destination layout of the tab sheet's header strip. Back chevron and a bold,
-//  truncating title on the left, share on the top right, and an optional creator chip + detail line beneath
+//  truncating title on the left, save (bookmark) and share on the top right, and an optional creator chip + detail line beneath
 //  the title (indented to align with it) so no horizontal space is wasted.
 //
 
@@ -39,6 +39,17 @@ struct TabSheetHeaderContent: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
+            if let save = header.saveToggle {
+                Button(action: save.onTap) {
+                    Image(systemName: save.isSaved ? "bookmark.fill" : "bookmark")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.primary)
+                        .frame(width: 36, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(save.isSaved ? "Saved" : "Save list")
+                .accessibilityIdentifier("list.save")
+            }
             if let onShare = header.onShare {
                 Button(action: onShare) {
                     Image(systemName: "square.and.arrow.up")

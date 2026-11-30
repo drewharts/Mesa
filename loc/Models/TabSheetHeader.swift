@@ -17,6 +17,13 @@ struct TabSheetHeader {
         let onTap: (() -> Void)?
     }
 
+    /// Save/Saved bookmark for someone else's list.
+    struct SaveToggle {
+        let isSaved: Bool
+        /// Saves or unsaves the list.
+        let onTap: () -> Void
+    }
+
     /// Stable identity of the destination, so the strip animates only when the destination changes.
     let id: String
     let title: String
@@ -28,6 +35,8 @@ struct TabSheetHeader {
     let onShare: (() -> Void)?
     /// "Find a table" action; non-nil shows the compact button trailing the detail line.
     var onFindTable: (() -> Void)? = nil
+    /// Bookmark that saves the list to the user's profile; nil hides it (own lists, saving unavailable).
+    var saveToggle: SaveToggle? = nil
     /// When true, the tab sheet shows only the grabber; the destination draws its own back + title.
     var hidesStripContent: Bool = false
 

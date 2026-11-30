@@ -76,6 +76,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - [Save to list (save-to sheet) and Saved banner](#save-to-list-save-to-sheet-and-saved-banner)
 - [Saved library (on-device grouping)](#saved-library-on-device-grouping)
 - [Paid lists, purchase, creator earnings](#paid-lists-purchase-creator-earnings)
+- [Save someone else's list (Saved lists)](#save-someone-elses-list-saved-lists)
 - [List reorder](#list-reorder)
 - [Trips list](#trips-list)
 - [Create trip wizard](#create-trip-wizard)
@@ -543,6 +544,15 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Backend / Supabase:** none (read-only)
 - **Known caveats:** Builder is unit tested; UI wiring unclear.
 
+### Save someone else's list (Saved lists)
+- **Purpose:** One tap saves another creator's public list (e.g. the featured "Hardest Tables in NYC") to the user's profile. It is a bookmark to the live original, never a copy; unsave removes it.
+- **How to reach it:** Explore -> any list (featured card, Popular, city grid) -> bookmark next to Share in the sheet header. Profile -> Lists: saved lists sit after the user's own and shared lists with "Saved from <first name>"; long-press -> Remove from Saved; open it -> filled bookmark (or ... -> Remove from Saved) unsaves.
+- **Main views/files:** loc/Views/SharedComponents/TabSheetHeaderContent.swift (bookmark), loc/Models/TabSheetHeader.swift (`SaveToggle`), loc/Views/Explore/ExploreListDetailView.swift, loc/Views/MyProfileViews/LightweightListPopupView.swift (saved mode: no Add Place / collaborators / edit / delete / swipe-remove), loc/Views/SharedComponents/ListCardGrid.swift, loc/Views/ReusableViews/ProfileListCard.swift, loc/Views/MyProfileViews/LightweightProfileListSection.swift, loc/Views/Collaboration/SharedByIndicator.swift (`prefix`)
+- **ViewModels/services:** loc/ViewModels/SavedLists/SavedListsStore.swift (shared, optimistic, rollback), loc/Services/SavedLists/ListSaveServicing.swift + SupabaseListSaveService.swift, ExploreListDetailViewModel (`isSaved`, `canSave`, `toggleSave`), ListsLoadingViewModel / ListsDataViewModel.mergeSavedLists / ProfileListsViewModel (merge + `unsaveList`); model flags `LightweightPlaceList.is_saved` / `owner_id` (+ `LightweightPlaceList+Saved.swift`)
+- **Accessibility identifiers:** `list.save` (TabSheetHeaderContent bookmark; also the filled bookmark in LightweightListPopupView), `list.menu.unsave` (LightweightListPopupView), `profile.lists.unsave` (ListCardGrid context menu), `profile.lists.savedFrom` (ProfileListCard / LightweightProfileListSection)
+- **Backend / Supabase:** table `list_saves` (supabase/migrations/20261130120000_list_saves.sql; RLS own rows, insert only for visible public (or purchased) lists that are not your own); lists and creators read via ExploreListsService (`place_lists` RLS).
+- **Known caveats:** The bookmark is hidden on your own lists and until a `list_saves` fetch succeeds (so before the migration is applied, or offline, nothing shows). Saving grants no access: a list that goes private drops out of the saved section. Paid lists are not live in production (no price_tier / list_purchases); a saved list opens through the same ungated list RPC Explore already uses, so wire the paid gate into both when paid lists ship. Saved lists are not in the instant list search cache.
+
 ### Paid lists, purchase, creator earnings
 - **Purpose:** Sell lists via StoreKit price tiers; buyers unlock; creators view earnings.
 - **How to reach it:** Setting price: List settings sheet. Purchase/earnings UI: see caveats.
@@ -846,6 +856,10 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `list.menu.addCollaborator` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:304` | Menu: Add Collaborator | list-menu |
 | `list.menu.addPlace` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:297` | Menu: Add Place | list-menu |
 | `list.menu.delete` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:344` | Menu: Delete List | list-menu |
+| `list.menu.unsave` | `loc/Views/MyProfileViews/LightweightListPopupView.swift` | Menu: Remove from Saved (saved lists only) | saved-lists |
+| `list.save` | `loc/Views/SharedComponents/TabSheetHeaderContent.swift`, `loc/Views/MyProfileViews/LightweightListPopupView.swift` | Save / Saved bookmark for someone else's list | saved-lists |
+| `profile.lists.unsave` | `loc/Views/SharedComponents/ListCardGrid.swift` | List tile context menu: Remove from Saved | saved-lists |
+| `profile.lists.savedFrom` | `loc/Views/ReusableViews/ProfileListCard.swift`, `loc/Views/MyProfileViews/LightweightProfileListSection.swift` | "Saved from <name>" line on a saved list tile | saved-lists |
 | `list.menu.edit` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:330` | Menu: Edit List | list-menu |
 | `list.menu.settings` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:337` | Menu: List Settings | list-menu |
 | `list.menu.shareLink` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:313` | Menu: Share Link | list-menu |
