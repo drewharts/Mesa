@@ -40,7 +40,11 @@ final class PlaceDetailShotTests: XCTestCase {
         app.launch()
         let kind = String(scene.split(separator: ":").first ?? "place")
         waitForScene(in: app, kind: kind)
-        sleep(isExplore ? 12 : 8)
+        if isExplore { waitForExplorePlace(in: app) }
+        // Insights priority photos and the Google photo fallback are not tracked
+        // by the readiness probe; give them a long window after the sheet is open.
+        sleep(isExplore ? 35 : 20)
+        waitForPhotoRow(in: app, timeout: 45)
         waitForImages(in: app)
         attach("\(prefix)_top", app: app)
         app.terminate()
@@ -51,10 +55,33 @@ final class PlaceDetailShotTests: XCTestCase {
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
-        let diag = XCTAttachment(string: "\(name) \(readiness(in: app) ?? "no probe")")
+        let photos = hasPhotoRow(in: app) ? "photos=1" : "photos=0"
+        let diag = XCTAttachment(string: "\(name) \(readiness(in: app) ?? "no probe");\(photos)")
         diag.name = "diag_\(name)"
         diag.lifetime = .keepAlways
         add(diag)
+    }
+
+    private func hasPhotoRow(in app: XCUIApplication) -> Bool {
+        app.descendants(matching: .any).matching(identifier: "place.detail.photos").firstMatch.exists
+    }
+
+    /// Explore scene is marked ready when the tab opens, before the place is pushed.
+    private func waitForExplorePlace(in app: XCUIApplication, timeout: TimeInterval = 150) {
+        let back = app.descendants(matching: .any).matching(identifier: "place.detail.back").firstMatch
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if back.exists { return }
+            sleep(2)
+        }
+    }
+
+    private func waitForPhotoRow(in app: XCUIApplication, timeout: TimeInterval) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if hasPhotoRow(in: app) { return }
+            sleep(2)
+        }
     }
 
     private func readiness(in app: XCUIApplication) -> String? {
