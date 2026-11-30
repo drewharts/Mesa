@@ -17,9 +17,7 @@ struct AboutTabContent: View {
     @EnvironmentObject var profile: ProfileViewModel
     @EnvironmentObject var userSession: UserSession
     
-    let onPhotoTapped: ([String], Int) -> Void  // URLs instead of UIImages
-
-    /// Callback when user taps the "Share something..." button to create a post
+    /// Callback when user taps Write a Review
     let onAddPost: () -> Void
 
     /// Callback when user changes a video's place association - parent should navigate to new place
@@ -40,14 +38,16 @@ struct AboutTabContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // NOTE: CustomPlaceCreatorView moved to PlaceDetailTabsView type row
+            // Photos are rendered above this stack (under the hours pill) by PlaceDetailTabsView.
 
-            // 1. DUMB COMPONENT: Pure display of place info
+            // Rating, summary, Reserve/Website/Call. Write a Review is placed after Videos.
             if let place = viewModel.place {
                 PlaceInfoSection(
                     place: place,
                     isRefreshing: isRefreshing,
                     onRefresh: onRefresh,
                     onAddPost: onAddPost,
+                    showsWriteReview: false,
                     takeText: insightsViewModel.take,
                     reservation: reservationViewModel.link,
                     onReserveTapped: { reservationViewModel.trackTap() },
@@ -55,40 +55,49 @@ struct AboutTabContent: View {
                 )
             }
 
-            // 1b. Friends first + "People order" from TikTok mentions
             PlaceInsightsSection(viewModel: insightsViewModel)
                 .padding(.bottom, 12)
             
-            // 2. User's private note (only shown if note exists)
             PlaceNoteDisplayView(
                 viewModel: viewModel.notesViewModel,
                 onEditTapped: { showingNoteSheet = true }
             )
             
-            // 3. Would Go Back scale (only shown if reviews have sentiment data)
             if viewModel.wouldReturnStats.hasData {
                 WouldReturnScaleView(stats: viewModel.wouldReturnStats)
             }
 
-            // 4. SMART COMPONENT: External videos with their own ViewModel
             ExternalVideosSection(
                 viewModel: viewModel.externalVideosViewModel,
                 placeId: viewModel.placeId,
                 selectedPlace: viewModel.place,
-                onPlaceChanged: onPlaceChanged
+                onPlaceChanged: onPlaceChanged,
+                showsFlagging: false
             )
             .environmentObject(profile)
             .environmentObject(userSession)
 
-            // 5. SMART COMPONENT: Photos with its own ViewModel
-            PlacePhotosView(
-                viewModel: viewModel.placePhotosViewModel,
-                onPhotoTapped: onPhotoTapped
-            )
-            .padding(.top, 20)
+            GlassComposerButton(icon: "square.and.pencil", text: "Write a Review", action: onAddPost)
+                .accessibilityIdentifier("place.detail.writeReview")
+                .padding(.top, 15)
+                .padding(.bottom, 12)
+
+            if viewModel.externalVideosViewModel.hasVideos, let place = viewModel.place {
+                PlaceFlaggingView(
+                    place: place,
+                    videos: viewModel.externalVideosViewModel.videos,
+                    onPlaceChanged: onPlaceChanged
+                )
+                .environmentObject(profile)
+                .padding(.top, 15)
+            }
         }
         .task(id: viewModel.placeId) {
             await insightsViewModel.load(placeId: viewModel.placeId)
+            viewModel.placePhotosViewModel.markInsightsFinished(
+                placeId: viewModel.placeId,
+                urls: insightsViewModel.priorityPhotoURLs
+            )
         }
         .task(id: viewModel.placeId) {
             await reservationViewModel.load(placeId: viewModel.placeId, place: viewModel.place)
@@ -173,9 +182,6 @@ struct AboutTabContent: View {
 
     return AboutTabContent(
         viewModel: aboutVM,
-        onPhotoTapped: { photos, index in
-            print("Tapped photo at index: \(index)")
-        },
         onAddPost: { print("Add post tapped") }
     )
     .environmentObject(profileVM)

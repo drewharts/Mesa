@@ -333,7 +333,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Known caveats:** Presented via AppCoordinator.hasPendingKeywordPopup after search sheet dismisses.
 
 ### Place detail
-- **Purpose:** Place sheet: name, save (bookmark), share, rating/open status, description, Write a Review, action row (Reserve, Menu, Website, Call), About and Feed tabs, private note, hours, savers, category correction, travel time, photos/videos, damnlines wait-time row (DamnlinesWaitRow.swift; `place.detail.damnlinesWait`; 5 mapped NYC venues).
+- **Purpose:** Place sheet (one scroll, no About/Feed tabs): name, save, share, private note, category/distance, hours, photos (horizontal row under hours), rating/summary, action row (Reserve, Menu, Website, Call), videos, Write a Review (under videos), Help Improve Detection, then Feed posts (hidden when empty). Also savers, category correction, travel time, damnlines wait-time row (DamnlinesWaitRow.swift; `place.detail.damnlinesWait`; 5 mapped NYC venues).
 - **How to reach it:** Tab bar -> Map -> tap a pin; or Search -> pick a place; or list/explore/tonight "open place".
 - **Main views/files:** loc/Views/PlaceDetailViews/PlaceDetailView.swift, PlaceDetailTabsView.swift, PlaceInfoSection.swift, AboutTabContent.swift, NotesTabContent.swift, PlaceHoursSheetView.swift, OpenStatusBadgeView.swift, PlaceSaversSheetView.swift, CategoryCorrectionSheet.swift, PlaceFlaggingView.swift, ReserveActionLabel.swift, TravelTimeSelector.swift, PlacePhotosView.swift, ModernPhotoGallery.swift, FullscreenMediaGalleryView.swift, ExternalVideosSection.swift
 - **ViewModels/services:** loc/ViewModels/PlaceDetailViewModel.swift, DetailPlaceViewModel.swift, SelectedPlaceViewModel.swift (+ ViewModels/SelectedPlace/*), PlaceDetailTabsViewModel.swift, AboutTabViewModel.swift, NotesTabViewModel.swift, PlaceSaversViewModel.swift, PlaceInsightsViewModel.swift, ReservationViewModel.swift, DamnlinesWaitViewModel.swift; services DamnlinesWaitService, PlaceRepository, PlaceInsightsService, PlaceListService, PlaceShareService
@@ -352,7 +352,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 
 ### Create post / review
 - **Purpose:** Write a review/post for a place with text, media, ratings, sentiment (Would return?) and optional voice dictation.
-- **How to reach it:** Place detail -> "Write a Review" (or Feed tab add post).
+- **How to reach it:** Place detail -> "Write a Review" (under the Videos section).
 - **Main views/files:** loc/Views/PlaceReviews/CreatePostView.swift, VoiceReviewButton.swift, RatingSlidersView.swift, SelectedImagesView.swift, UploadPhotosButtonView.swift, UpvoteFavDishesView.swift, ReviewTextView.swift; post display in Views/PlaceDetailViews/PlacePostsView.swift, PlacePostView.swift, PostActionBar.swift, PostCommentsSheet.swift
 - **ViewModels/services:** loc/ViewModels/PlacePostViewModel.swift, VoiceReviewViewModel.swift, PlacePostsViewModel.swift; loc/Services/SpeechTranscriber.swift, PostService
 - **Accessibility identifiers:** `post.create.cancel` (loc/Views/PlaceReviews/CreatePostView.swift:74); `post.create.share` (loc/Views/PlaceReviews/CreatePostView.swift:85); `post.create.text` (loc/Views/PlaceReviews/CreatePostView.swift:355) (existing foodSlider/serviceSlider/ambienceSlider in RatingSlidersView.swift)
@@ -518,7 +518,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 
 ### Place reservation link
 - **Purpose:** Show a Resy/OpenTable/Tock/SevenRooms link on a place page.
-- **How to reach it:** Place detail -> About tab
+- **How to reach it:** Place detail (hours badge / Reserve button)
 - **Main views/files:** loc/Views/PlaceDetailViews/AboutTabContent.swift; loc/Models/ReservationLink.swift
 - **ViewModels/services:** loc/ViewModels/ReservationViewModel.swift; MesaBackendService.fetchReservation
 - **Accessibility identifiers:** none (outside assigned files)
@@ -870,12 +870,14 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `onboarding.photo.choose` | `loc/Views/Onboarding/ProfilePhotoOnboardingView.swift:183` | Choose/Change Photo button | onboarding-photo |
 | `onboarding.suggested.done` | `loc/Views/Onboarding/SuggestedProfilesPopupView.swift:37` | Done button | onboarding-suggested |
 | `place.detail.call` | `loc/Views/PlaceDetailViews/PlaceInfoSection.swift:168` | Call button | place-detail |
+| `place.detail.back` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift` | Inline back chevron on the title row | place-detail |
 | `place.detail.createPlace` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:180` | Create Place button (dropped pin) | place-detail |
 | `place.detail.note` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:341` | Private note button | place-detail |
 | `place.detail.reserve` | `loc/Views/PlaceDetailViews/PlaceInfoSection.swift:123` | Reserve button | place-detail |
 | `place.detail.save` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:188` | Bookmark/save button | place-detail |
 | `place.detail.share` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:233` | Share button (non-custom places) | place-detail |
-| `place.detail.writeReview` | `loc/Views/PlaceDetailViews/PlaceInfoSection.swift:106` | Write a Review button | place-detail |
+| `place.detail.writeReview` | `loc/Views/PlaceDetailViews/AboutTabContent.swift` | Write a Review button (under Videos) | place-detail |
+| `place.detail.photos` | `loc/Views/PlaceDetailViews/ModernPhotoGallery.swift` | Horizontal place-photo row | place-detail |
 | `post.create.cancel` | `loc/Views/PlaceReviews/CreatePostView.swift:74` | Create post Cancel | create-post |
 | `post.create.share` | `loc/Views/PlaceReviews/CreatePostView.swift:85` | Create post Share | create-post |
 | `post.create.text` | `loc/Views/PlaceReviews/CreatePostView.swift:355` | Post text editor | create-post |

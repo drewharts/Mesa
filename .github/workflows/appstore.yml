@@ -88,8 +88,9 @@ jobs:
           cp "$OUT"/*.mobileprovision "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"
 
       - name: Compute build number
-        # Offset keeps CI builds above any build number already uploaded by hand.
-        run: echo "BUILD_NUMBER=$(( 2000 + ${{ github.run_number }} ))" >> "$GITHUB_ENV"
+        # Shared time-based scheme (same formula as testflight.yml): minutes since 2026-11-01 UTC + 3000.
+        # Monotonic across TestFlight and App Store uploads, never collides, above the old 1000+run / 2000+run builds.
+        run: echo "BUILD_NUMBER=$(( ( $(date -u +%s) - 1793491200 ) / 60 + 3000 ))" >> "$GITHUB_ENV"
 
       - name: Archive
         run: |

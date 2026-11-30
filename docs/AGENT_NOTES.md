@@ -1,5 +1,10 @@
 # Mesa agent notes (running log)
 
+Place detail back button (2026-11-28): the chevron sits on the title row, level with the first line of the name (title wraps under itself, not under the chevron). The separate nav-bar / tab-strip back row is hidden. Map sheet (no page to pop) still has no back button.
+Place detail photos on Explore/list/Tonight (2026-11-29): `PlaceDetailViewInNavigation` uses `selectPlaceAndFetchDetails` so those paths enrich `photoUrls` like the map sheet. Empty `photoUrls` counts as needing enrichment. The photo row stays in a loading state until enrichment and insights finish; fallback is skipped while a resolve is already in flight so the map path does not double-fetch.
+
+Place detail (2026-11-28): About/Feed tabs removed. Same styling otherwise. Photos (horizontal row of the original gallery tiles) sit under the hours pill; Write a Review sits under Videos; Feed posts (hidden when empty) sit where the photo collage used to be; the notes icon moved next to bookmark/share. Build numbering docs restored after the v1–v3 revert accidentally rolled them back.
+
 Newest entries first. Skimmable on purpose: decisions, how to use, open items.
 
 ## 2026-11-27 - TestFlight release gate
@@ -9,8 +14,7 @@ Newest entries first. Skimmable on purpose: decisions, how to use, open items.
 `unit-tests` all pass.** `ui-smoke` is skipped on testflight runs (and is `continue-on-error` anyway); it still runs on
 `feature/**` pushes. `checks.yml` no longer triggers on pushes to `testflight` (it would run twice); it triggers on
 `feature/**` pushes, `workflow_dispatch` and `workflow_call`. A failing gate shows as a red `checks / <job>` in the
-TestFlight run; fix the cause (see "CI hard checks"), do not remove the `needs`. Build number is still 1000 + run number
-(`vars.BUILD_NUMBER_OFFSET`), so a gated-out run burns a number. Open: promote ui-smoke to a gate once stable;
+TestFlight run; fix the cause (see "CI hard checks"), do not remove the `needs`. Build number is now time-based (see version-bump skill), so a gated-out run burns a number. Open: promote ui-smoke to a gate once stable;
 `TEST_ACCOUNT` secret for signed-in flows; skill replay testing.
 
 ## 2026-11-26/27 (ET) - Phase 1: building trust in coding agents

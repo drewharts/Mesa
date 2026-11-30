@@ -3,7 +3,8 @@
 //  loc
 //
 //  Created by Andrew Hartsfield II on 1/9/25.
-//  Renamed from MinPlaceDetailView to better describe tabbed content view.
+//  Renamed from MinPlaceDetailView. One scrolling sheet: photos sit under the hours pill,
+//  Write a Review sits under Videos, and Feed posts replace the old photo block at the bottom.
 //
 
 import SwiftUI
@@ -31,6 +32,8 @@ struct PlaceDetailTabsView: View {
 
     /// Callback when user changes a video's place association - parent should navigate to new place
     var onPlaceChanged: ((DetailPlace) -> Void)?
+    /// Inline back chevron on the title row; nil hides it (map sheet with no page to pop).
+    var onBack: (() -> Void)? = nil
     
     // MARK: - Story Card ViewModel
     @StateObject private var placeStoryCardVM = PlaceStoryCardViewModel()
@@ -54,10 +57,26 @@ struct PlaceDetailTabsView: View {
                     quickSaveBannerView(message)
                 }
                 infoRow
-                
-                tabBar
-                tabContent
+
+                PlacePhotosView(
+                    viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
+                    onPhotoTapped: onPhotoTapped,
+                    layout: .horizontal
+                )
+                .padding(.bottom, 12)
+
+                aboutContent
                     .transaction { $0.animation = nil }
+
+                if viewModel.postsViewModel.hasPosts {
+                    PlacePostsView(
+                        viewModel: viewModel.postsViewModel,
+                        onAddPost: onAddReview,
+                        showsComposer: false
+                    )
+                    .environmentObject(selectedPlaceVM)
+                    .environmentObject(userProfileNavigationVM)
+                }
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
@@ -153,7 +172,21 @@ struct PlaceDetailTabsView: View {
     // MARK: - Header Row (Extracted for compiler performance)
     
     private var headerRow: some View {
-        HStack(alignment: .center) {
+        HStack(alignment: .top, spacing: 8) {
+            if let onBack {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .frame(width: 32, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Back")
+                .accessibilityIdentifier("place.detail.back")
+                // 34pt matches one line of .largeTitle so the chevron sits level with the first line.
+                .padding(.top, 2)
+            }
+
             Button(action: {
                 viewModel.openGoogleMaps()
             }) {
@@ -161,10 +194,11 @@ struct PlaceDetailTabsView: View {
                     .font(.largeTitle)
                     .fontWeight(.bold)
                     .foregroundColor(.black)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
-
-            Spacer()
 
             if viewModel.isDroppedPin {
                 Button(action: { onCreatePlace?() }) {
@@ -178,6 +212,7 @@ struct PlaceDetailTabsView: View {
                         .cornerRadius(20)
                 }
                 .accessibilityIdentifier("place.detail.createPlace")
+                .padding(.top, 2)
             } else {
                 Button(action: handleBookmarkTap) {
                     Image(systemName: viewModel.isPlaceInList ? "bookmark.fill" : "bookmark")
@@ -186,8 +221,12 @@ struct PlaceDetailTabsView: View {
                         .frame(width: 32, height: 32)
                 }
                 .accessibilityIdentifier("place.detail.save")
+                .padding(.top, 2)
 
                 shareButton
+                    .padding(.top, 2)
+                noteButton
+                    .padding(.top, 2)
             }
         }
         .padding(.bottom, 3)
@@ -318,78 +357,34 @@ struct PlaceDetailTabsView: View {
         .padding(.bottom, 10)
     }
     
-    // MARK: - Tab Bar (Extracted for compiler performance)
-    
-    private var tabBar: some View {
-        HStack(spacing: 12) {
-            tabButton(title: "ABOUT", tab: DetailTab.about)
-            tabButton(title: "FEED", tab: DetailTab.reviews)
-            
-            Spacer()
-            
-            // Private Note Button
-            Button(action: {
-                showingNoteSheet = true
-            }) {
-                Image(systemName: "note.text")
-                    .font(.body)
-                    .foregroundColor(.gray)
-                    .frame(width: 32, height: 32)
-                    .background(Color.gray.opacity(0.1))
-                    .cornerRadius(16)
-            }
-            .accessibilityIdentifier("place.detail.note")
-        }
-        .padding(.bottom, 10)
-    }
-    
-    private func tabButton(title: String, tab: DetailTab) -> some View {
+    // MARK: - Note Button (was on the About/Feed tab bar)
+
+    private var noteButton: some View {
         Button(action: {
-            viewModel.selectTab(tab)
+            showingNoteSheet = true
         }) {
-            Text(title)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundColor(.black)
-                .padding(.bottom, 5)
-                .overlay(
-                    Group {
-                        if viewModel.selectedTab == tab {
-                            Rectangle()
-                                .fill(Color.blue)
-                                .frame(height: 3)
-                                .offset(y: 6)
-                        }
-                    },
-                    alignment: .bottom
-                )
+            Image(systemName: "note.text")
+                .font(.body)
+                .foregroundColor(.gray)
+                .frame(width: 32, height: 32)
+                .background(Color.gray.opacity(0.1))
+                .cornerRadius(16)
         }
+        .accessibilityIdentifier("place.detail.note")
     }
-    
-    // MARK: - Tab Content (Extracted for compiler performance)
-    
-    @ViewBuilder
-    private var tabContent: some View {
-        switch viewModel.selectedTab {
-        case .about:
-            AboutTabContent(
-                viewModel: viewModel.aboutTabViewModel,
-                onPhotoTapped: onPhotoTapped,
-                onAddPost: onAddReview,
-                onPlaceChanged: onPlaceChanged,
-                isRefreshing: viewModel.isRefreshing,
-                onRefresh: viewModel.manualRefresh
-            )
-            .environmentObject(profile)
-            .environmentObject(userSession)
-        case .reviews:
-            PlacePostsView(
-                viewModel: viewModel.postsViewModel,
-                onAddPost: onAddReview
-            )
-            .environmentObject(selectedPlaceVM)
-            .environmentObject(userProfileNavigationVM)
-        }
+
+    // MARK: - About Content (rating, actions, videos, write review, help improve)
+
+    private var aboutContent: some View {
+        AboutTabContent(
+            viewModel: viewModel.aboutTabViewModel,
+            onAddPost: onAddReview,
+            onPlaceChanged: onPlaceChanged,
+            isRefreshing: viewModel.isRefreshing,
+            onRefresh: viewModel.manualRefresh
+        )
+        .environmentObject(profile)
+        .environmentObject(userSession)
     }
     
     // MARK: - Dynamic Sheet Height

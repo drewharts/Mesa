@@ -13,8 +13,15 @@ struct ModernPhotoGallery: View {
     var onVideoTapped: ((String) -> Void)? = nil
     var overflowCount: Int = 0
     var onDeletePhoto: ((PhotoItem) -> Void)? = nil
+    var layout: Layout = .collage
 
     @ObservedObject var photosViewModel: PlacePhotosViewModel
+
+    /// Collage is the original hero + staggered grid; horizontal is a single row of the same tiles.
+    enum Layout {
+        case collage
+        case horizontal
+    }
 
     // Confirmation state for photo deletion
     @State private var photoToDelete: PhotoItem?
@@ -23,6 +30,9 @@ struct ModernPhotoGallery: View {
     private let heroImageHeight: CGFloat = 280
     private let gridSpacing: CGFloat = 8
     private let cornerRadius: CGFloat = 12
+    /// Horizontal-row tile size: shorter than the 280pt hero so photos fit under the hours pill.
+    private let stripHeight: CGFloat = 200
+    private let stripTileWidth: CGFloat = 250
 
     // Computed property to create staggered layout items
     private var staggeredLayoutItems: [StaggeredItem] {
@@ -123,6 +133,8 @@ struct ModernPhotoGallery: View {
         VStack(alignment: .leading, spacing: 16) {
             if items.isEmpty {
                 emptyStateView
+            } else if layout == .horizontal {
+                horizontalGalleryView
             } else {
                 photoGalleryView
             }
@@ -177,6 +189,47 @@ struct ModernPhotoGallery: View {
 
             refreshIndicator
         }
+    }
+
+
+    // MARK: - Horizontal Row
+
+    /// Same tiles and gestures as the collage, in a single scrolling row.
+    private var horizontalGalleryView: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: gridSpacing) {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    AsyncPhotoItemView(
+                        item: item,
+                        width: stripTileWidth,
+                        height: stripHeight,
+                        cornerRadius: cornerRadius,
+                        onLoadFailed: { url in photosViewModel.reportExternalImageLoadFailure(url: url) }
+                    )
+                    .overlay(overflowOverlay(at: index))
+                    .overlay(videoPlayOverlay(at: index))
+                    .shadow(color: Color.black.opacity(0.1), radius: 8, x: 0, y: 4)
+                    .onTapGesture { handleItemTap(at: index) }
+                    .contextMenu {
+                        if item.source == .externalReview, onDeletePhoto != nil {
+                            Button(role: .destructive) {
+                                photoToDelete = item
+                            } label: {
+                                Label("Delete Photo", systemImage: "trash")
+                            }
+                        }
+                    }
+                    .onAppear {
+                        if index == items.count - 3 && !photosViewModel.allPhotosLoadedForCurrentPlace {
+                            photosViewModel.loadMorePhotos()
+                        }
+                    }
+                }
+            }
+        }
+        .frame(height: stripHeight)
+        .accessibilityIdentifier("place.detail.photos")
+        .overlay(alignment: .bottom) { refreshIndicator }
     }
 
     // MARK: - Hero Image View

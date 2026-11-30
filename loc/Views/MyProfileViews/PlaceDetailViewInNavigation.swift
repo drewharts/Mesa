@@ -12,7 +12,10 @@ import SwiftUI
 struct PlaceDetailViewInNavigation: View {
     let minSheetHeight: CGFloat
     let shouldAnimateMap: Bool
+    /// Inline back on the title row. When nil, dismiss() pops a NavigationStack if one exists.
+    var onBack: (() -> Void)? = nil
 
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: PlaceDetailNavigationViewModel
     @ObservedObject private var ownership = PlaceDetailOwnership.shared
     @EnvironmentObject var selectedPlaceVM: SelectedPlaceViewModel
@@ -29,16 +32,27 @@ struct PlaceDetailViewInNavigation: View {
     /// How many times this page has put its place back (capped by PlaceDetailOwnerStack.maxReasserts).
     @State private var reassertCount = 0
 
-    init(placeId: String, minSheetHeight: CGFloat, shouldAnimateMap: Bool = false) {
+    init(placeId: String, minSheetHeight: CGFloat, shouldAnimateMap: Bool = false, onBack: (() -> Void)? = nil) {
         self.minSheetHeight = minSheetHeight
         self.shouldAnimateMap = shouldAnimateMap
+        self.onBack = onBack
         self._viewModel = StateObject(wrappedValue: PlaceDetailNavigationViewModel(placeId: placeId))
+    }
+
+    /// Parent-provided back action, or NavigationStack pop.
+    private func goBack() {
+        if let onBack {
+            onBack()
+        } else {
+            dismiss()
+        }
     }
 
     var body: some View {
         Group {
             if viewModel.isLoading {
                 PlaceDetailSkeletonView()
+                    .overlay(alignment: .topLeading) { loadingBackButton }
             } else if let error = viewModel.loadError {
                 VStack(spacing: 16) {
                     Text("Error loading place")
@@ -52,7 +66,7 @@ struct PlaceDetailViewInNavigation: View {
                 PlaceDetailViewContent(minSheetHeight: minSheetHeight, onWillChangePlace: { newPlace in
                     // The page itself moves to another place (e.g. video re-association): own that one.
                     adopt(newPlace)
-                })
+                }, onBack: goBack)
                     .environmentObject(selectedPlaceVM)
                     .environmentObject(profile)
                     .environmentObject(locationManager)
@@ -62,6 +76,8 @@ struct PlaceDetailViewInNavigation: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .task {
             await viewModel.loadPlace()
             // The user tapped another place while this one loaded (this view was replaced and its
@@ -70,7 +86,10 @@ struct PlaceDetailViewInNavigation: View {
             await MainActor.run {
                 if let place = viewModel.loadedPlace {
                     adopt(place)
-                    selectedPlaceVM.selectPlace(place, shouldAnimateMap: shouldAnimateMap)
+                    // Same enrichment as the map sheet so Explore/list/Tonight get photoUrls.
+                    // Reassert on appear still uses selectPlace to avoid a duplicate fetch.
+                    selectedPlaceVM.allowAutoPresent = false
+                    selectedPlaceVM.selectPlaceAndFetchDetails(place, shouldAnimateMap: shouldAnimateMap)
                     selectedPlaceVM.isDetailSheetPresented = false
                 }
             }
@@ -83,6 +102,7 @@ struct PlaceDetailViewInNavigation: View {
         }
         .onDisappear {
             ownership.release(token: ownerToken)
+            selectedPlaceVM.allowAutoPresent = true
             clearSelectionIfAbandoned()
         }
         .onChange(of: selectedPlaceVM.selectedPlace?.id) { _, _ in
@@ -91,6 +111,21 @@ struct PlaceDetailViewInNavigation: View {
         .onChange(of: ownership.stack.top) { _, _ in
             reconcileSelection()
         }
+    }
+
+    /// Back chevron while the place loads (the title row is not on screen yet).
+    private var loadingBackButton: some View {
+        Button(action: goBack) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundColor(.primary)
+                .frame(width: 32, height: 34)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("place.detail.back")
+        .padding(.leading, 24)
+        .padding(.top, 6)
     }
 
     /// Clears the shared selection when this page was popped and no other place page or detail sheet shows that place.
@@ -142,6 +177,8 @@ struct PlaceDetailViewContent: View {
     let minSheetHeight: CGFloat
     /// Called before the page moves itself to another place, so an owning wrapper can follow it.
     var onWillChangePlace: ((DetailPlace) -> Void)? = nil
+    /// Inline back chevron on the title row; nil hides it.
+    var onBack: (() -> Void)? = nil
 
     @State private var selectedImageIndex: Int?
     @State private var showPhotoGallery = false
@@ -183,7 +220,8 @@ struct PlaceDetailViewContent: View {
                             // Navigate to the new place after video association change
                             onWillChangePlace?(newPlace)
                             selectedPlaceVM.selectPlaceAndFetchDetails(newPlace, shouldAnimateMap: true)
-                        }
+                        },
+                        onBack: onBack
                     )
                     .environmentObject(userProfileNavigationVM)
                     .environmentObject(detailPlaceViewModel)

@@ -28,7 +28,9 @@ struct TabSheetHeader {
     let onShare: (() -> Void)?
     /// "Find a table" action; non-nil shows the compact button trailing the detail line.
     var onFindTable: (() -> Void)? = nil
+    /// When true, the tab sheet shows only the grabber; the destination draws its own back + title.
+    var hidesStripContent: Bool = false
 
     /// True when there is a second line (creator chip and/or detail text).
-    var hasDetailLine: Bool { creator != nil || detail != nil || onFindTable != nil }
+    var hasDetailLine: Bool { !hidesStripContent && (creator != nil || detail != nil || onFindTable != nil) }
 }
