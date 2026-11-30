@@ -13,7 +13,12 @@ import Foundation
 /// Saved lists for the signed-in user, shared by Explore and Profile.
 @MainActor
 final class SavedListsStore: ObservableObject {
-    static let shared = SavedListsStore(service: SupabaseListSaveService())
+    static let shared: SavedListsStore = {
+        #if DEBUG
+        if ScreenshotMode.isActive { return SavedListsStore(service: ScreenshotListSaveService()) }
+        #endif
+        return SavedListsStore(service: SupabaseListSaveService())
+    }()
 
     /// Saved lists, newest save first.
     @Published private(set) var savedLists: [LightweightPlaceList] = []
