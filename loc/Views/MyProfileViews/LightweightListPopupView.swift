@@ -269,6 +269,47 @@ struct LightweightListPopupView: View {
     }
 
     // MARK: - View Components
+
+    /// "N places", plus "· from <creator>" for a list saved from someone else.
+    private var placeCountLine: String {
+        let count = "\(shownPlaceCount) place\(shownPlaceCount == 1 ? "" : "s")"
+        guard currentList.isSavedByMe,
+              let owner = currentList.owner_name?.split(separator: " ").first, !owner.isEmpty else { return count }
+        return "\(count) · from \(owner)"
+    }
+
+    /// Filled bookmark on a saved list; tapping it removes the list from the profile and closes the sheet.
+    private var savedBookmarkButton: some View {
+        Button(action: unsaveAndClose) {
+            Image(systemName: "bookmark.fill")
+                .font(.system(size: 18, weight: .regular))
+                .foregroundColor(.primary)
+                .frame(width: 36, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Saved")
+        .accessibilityIdentifier("list.save")
+    }
+
+    /// Swipe-to-remove for the user's own and shared lists; nil (no swipe) on a list saved from someone else.
+    private var removePlaceAction: ((String) -> Void)? {
+        guard !currentList.isSavedByMe else { return nil }
+        let listId = currentList.list_id
+        let listsViewModel = profile.listsViewModel
+        return { placeId in
+            listsViewModel.removePlaceFromLightweightList(listId: listId, placeId: placeId)
+        }
+    }
+
+    /// Unsaves the current (saved) list and closes the sheet once the profile no longer shows it.
+    private func unsaveAndClose() {
+        let list = currentList
+        Task {
+            if await listsVM.unsaveList(list) {
+                presentationMode.wrappedValue.dismiss()
+            }
+        }
+    }
     
     /// Header section with list name, place count, and action buttons.
     /// Single Responsibility: Display list header UI
@@ -288,22 +329,28 @@ struct LightweightListPopupView: View {
                     if let userId = profile.user?.id {
                         HStack(alignment: .center, spacing: 12) {
                             // Overflow menu consolidating add, share, and settings actions
+                            if currentList.isSavedByMe {
+                                savedBookmarkButton
+                            }
+
                             Menu {
-                                Button {
-                                    showAddPlaceSheet = true
-                                } label: {
-                                    Label("Add Place", systemImage: "mappin.and.ellipse")
-                                }
-                                .accessibilityIdentifier("list.menu.addPlace")
+                                if !currentList.isSavedByMe {
+                                    Button {
+                                        showAddPlaceSheet = true
+                                    } label: {
+                                        Label("Add Place", systemImage: "mappin.and.ellipse")
+                                    }
+                                    .accessibilityIdentifier("list.menu.addPlace")
 
-                                Button {
-                                    showCollaboratorsSheet = true
-                                } label: {
-                                    Label("Add Collaborator", systemImage: "person.badge.plus")
-                                }
-                                .accessibilityIdentifier("list.menu.addCollaborator")
+                                    Button {
+                                        showCollaboratorsSheet = true
+                                    } label: {
+                                        Label("Add Collaborator", systemImage: "person.badge.plus")
+                                    }
+                                    .accessibilityIdentifier("list.menu.addCollaborator")
 
-                                Divider()
+                                    Divider()
+                                }
 
                                 Button {
                                     shareLink(userId: userId)
@@ -319,7 +366,16 @@ struct LightweightListPopupView: View {
                                 }
                                 .accessibilityIdentifier("list.menu.storyCard")
 
-                                if currentList.user_role == "owner" || !currentList.isSharedWithMe {
+                                if currentList.isSavedByMe {
+                                    Divider()
+
+                                    Button(role: .destructive) {
+                                        unsaveAndClose()
+                                    } label: {
+                                        Label("Remove from Saved", systemImage: "bookmark.slash")
+                                    }
+                                    .accessibilityIdentifier("list.menu.unsave")
+                                } else if currentList.user_role == "owner" || !currentList.isSharedWithMe {
                                     Divider()
 
                                     Button {
@@ -363,7 +419,7 @@ struct LightweightListPopupView: View {
                     }
                 }
 
-                Text("\(shownPlaceCount) place\(shownPlaceCount == 1 ? "" : "s")")
+                Text(placeCountLine)
                     .font(.caption)
                     .contentTransition(.numericText())
                     .foregroundColor(.gray)
@@ -403,9 +459,7 @@ struct LightweightListPopupView: View {
             onLoadMore: { paginationVM.loadMoreIfNeeded(for: listId) },
             onSelect: { handleRowTap($0) },
             onOpenDetail: { openPlaceDetail($0) },
-            onRemove: { placeId in
-                profile.listsViewModel.removePlaceFromLightweightList(listId: listId, placeId: placeId)
-            },
+            onRemove: removePlaceAction,
             showsTypeFilter: true,
             listId: listId,
             onLoadAll: { await paginationVM.loadAllPlaces(for: listId, expectedCount: displayedPlaceCount) }
@@ -476,7 +530,7 @@ struct LightweightListPopupView: View {
 
     /// Shares the list link via system share sheet.
     private func shareLink(userId: String) {
-        ServiceContainer.shared.placeShareService.shareLightweightList(currentList, userId: userId)
+        ServiceContainer.shared.placeShareService.shareLightweightList(currentList, userId: currentList.shareUserId(fallback: userId))
     }
 
     /// Prepares photo options and shows the photo selector sheet.

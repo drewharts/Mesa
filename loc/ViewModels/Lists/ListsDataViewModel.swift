@@ -251,11 +251,27 @@ class ListsDataViewModel: ObservableObject {
         let uniqueNewLists = newLists.filter { !existingIds.contains($0.list_id) }
 
         if !uniqueNewLists.isEmpty {
-            lightweightPlaceLists.append(contentsOf: uniqueNewLists)
+            // Saved lists (other creators') stay after the user's own lists.
+            let insertAt = lightweightPlaceLists.firstIndex { $0.isSavedByMe } ?? lightweightPlaceLists.endIndex
+            lightweightPlaceLists.insert(contentsOf: uniqueNewLists, at: insertAt)
             placeListsCurrentPage = nextPage
         }
 
         hasMorePlaceLists = newLists.count >= pageSize
+    }
+
+    /// Replaces the saved-list entries with `saved` (after the user's own and shared lists) and returns the newly added ones.
+    @discardableResult
+    func mergeSavedLists(_ saved: [LightweightPlaceList]) -> [LightweightPlaceList] {
+        let previousIds: Set<String> = Set(lightweightPlaceLists.filter { $0.isSavedByMe }.map { $0.list_id.lowercased() })
+        var lists: [LightweightPlaceList] = lightweightPlaceLists.filter { !$0.isSavedByMe }
+        let otherIds: Set<String> = Set(lists.map { $0.list_id.lowercased() })
+        let incoming: [LightweightPlaceList] = saved.filter { !otherIds.contains($0.list_id.lowercased()) }
+        lists.append(contentsOf: incoming)
+        lightweightPlaceLists = lists
+        let added: [LightweightPlaceList] = incoming.filter { !previousIds.contains($0.list_id.lowercased()) }
+        initializePlaceCountsFromMetadata(for: added)
+        return added
     }
 
     /// Returns places stored for a list, matching UUID keys regardless of casing.

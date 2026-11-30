@@ -50,18 +50,27 @@ struct ListCardGrid: View {
                             await shareCardVM.quickShare(
                                 list: list,
                                 places: listsVM.lightweightPlaceListPlaces[list.list_id] ?? [],
-                                userId: userId,
+                                userId: list.shareUserId(fallback: userId),
                                 shareService: ServiceContainer.shared.placeShareService
                             )
                         }
                     } label: {
                         Label("Share List", systemImage: "square.and.arrow.up")
                     }
-                    Button(role: .destructive) {
-                        listToDelete = list
-                        showDeleteConfirmation = true
-                    } label: {
-                        Label("Delete List", systemImage: "trash")
+                    if list.isSavedByMe {
+                        Button(role: .destructive) {
+                            Task { _ = await listsVM.unsaveList(list) }
+                        } label: {
+                            Label("Remove from Saved", systemImage: "bookmark.slash")
+                        }
+                        .accessibilityIdentifier("profile.lists.unsave")
+                    } else {
+                        Button(role: .destructive) {
+                            listToDelete = list
+                            showDeleteConfirmation = true
+                        } label: {
+                            Label("Delete List", systemImage: "trash")
+                        }
                     }
                 }
                 .onAppear {

@@ -98,8 +98,10 @@ class ListsLoadingViewModel: ObservableObject {
         // sequential awaits despite the comment claiming otherwise).
         async let sharedListsTask = fetchSharedListsResilient(userId: userId)
         async let collaborativeOwnedListsTask = fetchCollaborativeOwnedListsResilient(userId: userId)
+        async let savedListsTask: Void = SavedListsStore.shared.refresh()
         let sharedLists = await sharedListsTask
         let collaborativeOwnedLists = await collaborativeOwnedListsTask
+        await savedListsTask
 
         // Convert collaborative lists to LightweightPlaceList format
         let sharedAsLightweight = sharedLists.map { $0.toLightweightPlaceList() }
@@ -118,8 +120,11 @@ class ListsLoadingViewModel: ObservableObject {
 
         // Only overwrite displayed lists if user hasn't started searching
         let isSearchActive = !(searchViewModel?.listSearchText.trimmingCharacters(in: .whitespaces).isEmpty ?? true)
+        var savedLists: [LightweightPlaceList] = []
         if !isSearchActive {
             dataVM.lightweightPlaceLists = allLists
+            // Lists saved from other creators go last (live originals, marked "Saved from <name>").
+            savedLists = dataVM.mergeSavedLists(SavedListsStore.shared.savedLists)
         }
 
         dataVM.placeListsCurrentPage = 1
@@ -128,7 +133,7 @@ class ListsLoadingViewModel: ObservableObject {
 
         // Load places only for lists without preview photos (shared/collaborative lists)
         // Owned lists already have preview_photos embedded in the RPC response
-        let listsNeedingPlaces = allLists.filter { ($0.preview_photos ?? []).isEmpty && $0.place_count > 0 }
+        let listsNeedingPlaces = (allLists + savedLists).filter { ($0.preview_photos ?? []).isEmpty && $0.place_count > 0 }
         if !listsNeedingPlaces.isEmpty {
             await loadPlacesForLists(listsNeedingPlaces)
         }

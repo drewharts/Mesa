@@ -18,6 +18,7 @@ final class ExploreListDetailViewModel: ObservableObject {
     let popup: ExternalListPopupViewModel
     let sheet = ListMapSheetViewModel.shared
     let placeMeta = ListPlaceMetaStore.shared
+    let savedLists: SavedListsStore
 
     /// True/false once known whether any place has a Resy venue; nil while the lookup is pending.
     @Published private(set) var hasReservablePlaces: Bool?
@@ -60,12 +61,14 @@ final class ExploreListDetailViewModel: ObservableObject {
     // MARK: - Initialization
 
     /// Creates the view model for one list and republishes changes from the objects it reads.
-    init(list: ExploreList) {
+    init(list: ExploreList, savedLists: SavedListsStore? = nil) {
         self.list = list
+        self.savedLists = savedLists ?? SavedListsStore.shared
         self.popup = ExternalListPopupViewModel(lists: [Self.lightweightList(from: list)], initialListIndex: 0)
         popup.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         sheet.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         placeMeta.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
+        self.savedLists.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
     }
 
     /// Builds the lightweight list the shared list popup logic expects from an Explore list.
@@ -92,10 +95,28 @@ final class ExploreListDetailViewModel: ObservableObject {
         guard !hasLoaded else { return }
         hasLoaded = true
         async let reservable = ExploreListsService.shared.listHasReservablePlaces(listId: list.id)
+        async let saves: Void = savedLists.refreshIfNeeded()
         await popup.loadPlacesIfNeeded()
         sheet.fitToPlaces(places)
         placeMeta.prefetchCities(for: places)
         hasReservablePlaces = await reservable ?? true
+        await saves
+    }
+
+    // MARK: - Save to profile
+
+    /// True when this list is saved to the user's profile.
+    var isSaved: Bool { savedLists.isSaved(list.id) }
+
+    /// Whether the Save bookmark shows: someone else's list, signed in, and saving is available.
+    func canSave(currentUserId: String?) -> Bool {
+        currentUserId != nil && !isOwnList(currentUserId: currentUserId) && savedLists.isAvailable
+    }
+
+    /// Saves the list to the user's profile, or removes it if already saved (one tap, optimistic).
+    func toggleSave() {
+        let record = LightweightPlaceList.saved(from: list)
+        Task { await savedLists.toggle(record) }
     }
 
     /// Whether the header shows the "Find a table" button.
@@ -120,7 +141,10 @@ final class ExploreListDetailViewModel: ObservableObject {
             detail: countLabel,
             onBack: onBack,
             onShare: { [weak self] in self?.shareList() },
-            onFindTable: findTableAction
+            onFindTable: findTableAction,
+            saveToggle: canSave(currentUserId: currentUserId)
+                ? .init(isSaved: isSaved, onTap: { [weak self] in self?.toggleSave() })
+                : nil
         )
     }
 

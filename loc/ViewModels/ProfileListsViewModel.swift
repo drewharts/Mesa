@@ -305,6 +305,27 @@ class ProfileListsViewModel: ObservableObject {
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
 
+        // Lists saved / unsaved from Explore show up (or disappear) in the profile's lists right away
+        SavedListsStore.shared.$savedLists
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] saved in self?.applySavedLists(saved) }
+            .store(in: &cancellables)
+
+    }
+
+    /// Merges the current saved lists into the profile's lists (not while a search is showing results) and loads tiles for new ones.
+    private func applySavedLists(_ saved: [LightweightPlaceList]) {
+        guard listSearchText.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let added = dataViewModel.mergeSavedLists(saved)
+        let needingPlaces = added.filter { ($0.preview_photos ?? []).isEmpty && $0.place_count > 0 }
+        guard !needingPlaces.isEmpty else { return }
+        Task { await loadingViewModel.loadPlacesForLists(needingPlaces) }
+    }
+
+    /// Removes a saved list from the user's profile (the creator's list is untouched).
+    func unsaveList(_ list: LightweightPlaceList) async -> Bool {
+        await SavedListsStore.shared.unsave(listId: list.list_id)
     }
 
     // MARK: - Callback Propagation
@@ -592,6 +613,7 @@ class ProfileListsViewModel: ObservableObject {
 
     /// Resets all lists data (used during logout).
     func resetAllData() {
+        SavedListsStore.shared.reset()
         dataViewModel.resetAllData()
         loadingViewModel.resetLoadingStates()
         searchViewModel.resetSearchState()
