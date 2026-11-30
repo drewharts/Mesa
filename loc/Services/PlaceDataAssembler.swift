@@ -193,6 +193,7 @@ enum PlaceDataAssembler {
         let missingRating = place.rating == nil
         let missingReviewCount = place.userRatingsTotal == nil
         let missingCategories = place.categories == nil || place.categories?.isEmpty == true
-        return missingRating || missingReviewCount || missingCategories
+        let missingPhotos = place.photoUrls == nil || place.photoUrls?.isEmpty == true
+        return missingRating || missingReviewCount || missingCategories || missingPhotos
     }
 }

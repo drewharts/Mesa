@@ -94,6 +94,10 @@ struct AboutTabContent: View {
         }
         .task(id: viewModel.placeId) {
             await insightsViewModel.load(placeId: viewModel.placeId)
+            viewModel.placePhotosViewModel.markInsightsFinished(
+                placeId: viewModel.placeId,
+                urls: insightsViewModel.priorityPhotoURLs
+            )
         }
         .task(id: viewModel.placeId) {
             await reservationViewModel.load(placeId: viewModel.placeId, place: viewModel.place)

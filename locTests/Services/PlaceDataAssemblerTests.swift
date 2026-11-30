@@ -54,4 +54,29 @@ final class PlaceDataAssemblerTests: XCTestCase {
         XCTAssertEqual(merged.photoUrls?.first?.contains("supabase.co"), true)
         XCTAssertEqual(merged.photoUrls?.count, 2)
     }
+
+    /// Empty or missing photoUrls need enrichment even when rating and categories are present.
+    func testNeedsEnrichmentWhenPhotoUrlsMissing() {
+        var place = DetailPlace()
+        place.isCustom = false
+        place.rating = 4.3
+        place.userRatingsTotal = 17
+        place.categories = ["clothing_store"]
+        place.photoUrls = nil
+        XCTAssertTrue(PlaceDataAssembler.needsEnrichment(place))
+
+        place.photoUrls = []
+        XCTAssertTrue(PlaceDataAssembler.needsEnrichment(place))
+
+        place.photoUrls = ["https://example.com/p.jpg"]
+        XCTAssertFalse(PlaceDataAssembler.needsEnrichment(place))
+    }
+
+    /// Custom places are never enriched from Google details.
+    func testNeedsEnrichmentSkipsCustomPlaces() {
+        var place = DetailPlace()
+        place.isCustom = true
+        place.photoUrls = nil
+        XCTAssertFalse(PlaceDataAssembler.needsEnrichment(place))
+    }
 }

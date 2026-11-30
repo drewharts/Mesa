@@ -1,6 +1,7 @@
 # Mesa agent notes (running log)
 
 Place detail back button (2026-11-28): the chevron sits on the title row, level with the first line of the name (title wraps under itself, not under the chevron). The separate nav-bar / tab-strip back row is hidden. Map sheet (no page to pop) still has no back button.
+Place detail photos on Explore/list/Tonight (2026-11-29): `PlaceDetailViewInNavigation` uses `selectPlaceAndFetchDetails` so those paths enrich `photoUrls` like the map sheet. Empty `photoUrls` counts as needing enrichment. The photo row stays in a loading state until enrichment and insights finish; fallback is skipped while a resolve is already in flight so the map path does not double-fetch.
 
 Place detail (2026-11-28): About/Feed tabs removed. Same styling otherwise. Photos (horizontal row of the original gallery tiles) sit under the hours pill; Write a Review sits under Videos; Feed posts (hidden when empty) sit where the photo collage used to be; the notes icon moved next to bookmark/share. Build numbering docs restored after the v1–v3 revert accidentally rolled them back.
 

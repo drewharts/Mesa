@@ -86,7 +86,9 @@ struct PlaceDetailViewInNavigation: View {
             await MainActor.run {
                 if let place = viewModel.loadedPlace {
                     adopt(place)
-                    selectedPlaceVM.selectPlace(place, shouldAnimateMap: shouldAnimateMap)
+                    // Same enrichment as the map sheet so Explore/list/Tonight get photoUrls.
+                    // Reassert on appear still uses selectPlace to avoid a duplicate fetch.
+                    selectedPlaceVM.selectPlaceAndFetchDetails(place, shouldAnimateMap: shouldAnimateMap)
                     selectedPlaceVM.isDetailSheetPresented = false
                 }
             }
