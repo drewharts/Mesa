@@ -32,15 +32,29 @@ final class PlaceDetailShotTests: XCTestCase {
         app.launch()
         waitForScene(in: app, kind: "explore")
 
-        let featured = element("explore.featured", in: app)
-        _ = featured.waitForExistence(timeout: 60)
-        featured.tap()
-
+        // The demo account owns the featured list (no Save on your own list), so open other creators' lists until one offers Save.
         let save = element("list.save", in: app)
-        let found = save.waitForExistence(timeout: 90)
+        var found = false
+        var tried: [String] = []
+        let cards = app.descendants(matching: .any).matching(identifier: "explore.list")
+        _ = cards.firstMatch.waitForExistence(timeout: 60)
+        for index in 0..<10 where !found {
+            let card = cards.element(boundBy: index)
+            guard card.exists else { break }
+            if !card.isHittable { app.swipeUp(); sleep(1) }
+            tried.append(card.label)
+            card.tap()
+            found = save.waitForExistence(timeout: 25)
+            if !found {
+                let back = app.buttons["Back"].firstMatch
+                if back.exists { back.tap() }
+                sleep(3)
+            }
+        }
+        let triedNote = tried.joined(separator: "|")
         sleep(10)
         waitForImages(in: app)
-        attach("01_list_save", app: app, note: "saveButton=\(found ? 1 : 0)")
+        attach("01_list_save", app: app, note: "saveButton=\(found ? 1 : 0) tried=\(triedNote)")
 
         if found {
             save.tap()
@@ -52,7 +66,7 @@ final class PlaceDetailShotTests: XCTestCase {
         sleep(10)
         let savedTile = element("profile.lists.savedFrom", in: app)
         var swipes = 0
-        while !(savedTile.exists && savedTile.isHittable) && swipes < 14 {
+        while !(savedTile.exists && savedTile.isHittable) && swipes < 25 {
             app.swipeUp()
             swipes += 1
             sleep(1)
