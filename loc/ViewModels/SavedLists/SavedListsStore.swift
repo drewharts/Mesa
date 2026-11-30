@@ -40,7 +40,10 @@ final class SavedListsStore: ObservableObject {
 
     /// Fetches saved lists from the backend; on failure keeps what it had (and stays unavailable if never loaded).
     func refresh() async {
-        if let refreshTask { return await refreshTask.value }
+        if let refreshTask {
+            await refreshTask.value
+            return
+        }
         let task = Task { [weak self] in
             guard let self else { return }
             do {
