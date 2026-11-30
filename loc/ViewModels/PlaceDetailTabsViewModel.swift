@@ -313,17 +313,19 @@ class PlaceDetailTabsViewModel: ObservableObject {
         aboutTabViewModel.setPlace(place)
 
         // If photos weren't loaded yet (placeholder UUID was skipped), load now with the real UUID
-        if let place = place, placePhotosViewModel.externalPhotoItems.isEmpty,
-           !place.hasPlaceholderID {
-            // Clear stale state before loading with real UUID to prevent flash of old data
-            hasPosts = false
-            postCount = 0
-            showSaversIndicator = false
-            saverCount = 0
+        if let place = place, !place.hasPlaceholderID {
+            if placePhotosViewModel.externalPhotoItems.isEmpty {
+                // Clear stale state before loading with real UUID to prevent flash of old data
+                hasPosts = false
+                postCount = 0
+                showSaversIndicator = false
+                saverCount = 0
 
-            placePhotosViewModel.setPlace(place)
-            placeSaversViewModel.setPlace(place.id.uuidString)
-            postsViewModel.setPlace(place)
+                placeSaversViewModel.setPlace(place.id.uuidString)
+                postsViewModel.setPlace(place)
+            }
+            // Always apply newly arrived photoUrls; do not depend on posts arriving again.
+            placePhotosViewModel.applyEnrichedPlace(place)
         }
 
         // If we skipped fallback because a resolve was in flight, run it now that details arrived
