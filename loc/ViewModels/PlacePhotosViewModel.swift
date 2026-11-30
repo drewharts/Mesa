@@ -32,6 +32,7 @@ class PlacePhotosViewModel: ObservableObject {
     /// True until insights (TikTok / friends photos) have finished loading for this place.
     @Published private var insightsPending = false
     private var insightsFinishedPlaceId: String?
+    private var insightsTask: Task<Void, Never>?
 
     // MARK: - Deduplication
     private var loadedPlacePhotoURLs: [String: Set<String>] = [:]
@@ -85,16 +86,38 @@ class PlacePhotosViewModel: ObservableObject {
         self.place = place
         self.placeId = newId
 
-        guard let place = place, !place.hasPlaceholderID else { return }
+        guard let place = place, !place.hasPlaceholderID else {
+            if placeChanged {
+                insightsTask?.cancel()
+                insightsPending = false
+                enrichmentPending = false
+            }
+            return
+        }
 
         postsLoadingFinished = false
         resetPlaceGallery()
         if placeChanged {
+            currentPosts = []
             priorityPhotoURLs = []
             insightsPending = !newId.isEmpty
             insightsFinishedPlaceId = nil
+            startInsightsLoad(placeId: newId)
         }
         externalReviewPhotosVM.setPlace(place)
+        // Load place.photoUrls immediately (do not wait for setPosts); needed after enrichment.
+        loadPhotosForCurrentPosts(place: place, posts: currentPosts)
+    }
+
+    /// Applies a same-place details refresh (new photoUrls) without resetting insights.
+    func applyEnrichedPlace(_ place: DetailPlace) {
+        guard !place.hasPlaceholderID else { return }
+        if place.id.uuidString != placeId {
+            setPlace(place)
+            return
+        }
+        self.place = place
+        loadPhotosForCurrentPosts(place: place, posts: currentPosts)
     }
 
     /// Keep the photo row in a loading state until enrichment finishes (or is not needed).
@@ -109,9 +132,36 @@ class PlacePhotosViewModel: ObservableObject {
     /// Called when insights have finished loading for `placeId` (including an empty result).
     func markInsightsFinished(placeId: String, urls: [String]) {
         guard placeId == self.placeId else { return }
-        priorityPhotoURLs = urls
+        // Keep any URLs already applied (e.g. from AboutTabContent) and add new ones.
+        var merged = priorityPhotoURLs
+        for url in urls where !merged.contains(url) { merged.append(url) }
+        if !urls.isEmpty { priorityPhotoURLs = merged }
+        else if priorityPhotoURLs.isEmpty { priorityPhotoURLs = urls }
         insightsPending = false
         insightsFinishedPlaceId = placeId
+    }
+
+    /// Loads TikTok / friends photos independently of AboutTabContent's .task (which can be cancelled
+    /// if the map place-detail sheet flashes when opening a place from Explore or a list).
+    private func startInsightsLoad(placeId: String) {
+        insightsTask?.cancel()
+        guard !placeId.isEmpty else {
+            markInsightsFinished(placeId: placeId, urls: [])
+            return
+        }
+        insightsTask = Task { [weak self] in
+            let insights = try? await PlaceInsightsService.shared.fetchInsights(placeId: placeId)
+            let friends = (try? await PlaceInsightsService.shared.fetchFriendActivity(placeId: placeId)) ?? []
+            guard let self, !Task.isCancelled, self.placeId == placeId else { return }
+            var urls: [String] = []
+            for photo in insights?.photos ?? [] where !urls.contains(photo.url) { urls.append(photo.url) }
+            for friend in friends {
+                for image in friend.reviewImages ?? [] where !image.isEmpty && !urls.contains(image) {
+                    urls.append(image)
+                }
+            }
+            self.markInsightsFinished(placeId: placeId, urls: urls)
+        }
     }
 
     /// Updates whether posts have finished loading from PlacePostsCacheService.

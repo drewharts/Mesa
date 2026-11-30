@@ -88,6 +88,7 @@ struct PlaceDetailViewInNavigation: View {
                     adopt(place)
                     // Same enrichment as the map sheet so Explore/list/Tonight get photoUrls.
                     // Reassert on appear still uses selectPlace to avoid a duplicate fetch.
+                    selectedPlaceVM.allowAutoPresent = false
                     selectedPlaceVM.selectPlaceAndFetchDetails(place, shouldAnimateMap: shouldAnimateMap)
                     selectedPlaceVM.isDetailSheetPresented = false
                 }
@@ -101,6 +102,7 @@ struct PlaceDetailViewInNavigation: View {
         }
         .onDisappear {
             ownership.release(token: ownerToken)
+            selectedPlaceVM.allowAutoPresent = true
             clearSelectionIfAbandoned()
         }
         .onChange(of: selectedPlaceVM.selectedPlace?.id) { _, _ in
