@@ -27,6 +27,12 @@ class PlacePhotosViewModel: ObservableObject {
     @Published var place: DetailPlace?
     @Published var placeId: String = ""
 
+    /// True while Google photo enrichment (fresh details or fallback) has not finished.
+    @Published private var enrichmentPending = false
+    /// True until insights (TikTok / friends photos) have finished loading for this place.
+    @Published private var insightsPending = false
+    private var insightsFinishedPlaceId: String?
+
     // MARK: - Deduplication
     private var loadedPlacePhotoURLs: [String: Set<String>] = [:]
 
@@ -74,14 +80,38 @@ class PlacePhotosViewModel: ObservableObject {
     /// Called by parent when the selected place changes.
     /// Skips loading when the place has a placeholder UUID (not yet resolved from backend).
     func setPlace(_ place: DetailPlace?) {
+        let newId = place?.id.uuidString ?? ""
+        let placeChanged = newId != placeId
         self.place = place
-        self.placeId = place?.id.uuidString ?? ""
+        self.placeId = newId
 
         guard let place = place, !place.hasPlaceholderID else { return }
 
         postsLoadingFinished = false
         resetPlaceGallery()
+        if placeChanged {
+            priorityPhotoURLs = []
+            insightsPending = !newId.isEmpty
+            insightsFinishedPlaceId = nil
+        }
         externalReviewPhotosVM.setPlace(place)
+    }
+
+    /// Keep the photo row in a loading state until enrichment finishes (or is not needed).
+    func markEnrichmentPending() {
+        enrichmentPending = true
+    }
+
+    func markEnrichmentFinished() {
+        enrichmentPending = false
+    }
+
+    /// Called when insights have finished loading for `placeId` (including an empty result).
+    func markInsightsFinished(placeId: String, urls: [String]) {
+        guard placeId == self.placeId else { return }
+        priorityPhotoURLs = urls
+        insightsPending = false
+        insightsFinishedPlaceId = placeId
     }
 
     /// Updates whether posts have finished loading from PlacePostsCacheService.
@@ -162,11 +192,11 @@ class PlacePhotosViewModel: ObservableObject {
         return combinedPhotoItems.count
     }
 
-    /// Whether any photo loading is in progress (includes waiting for posts to finish loading).
+    /// Whether any photo loading is in progress (posts, gallery, external, enrichment, or insights).
     var isAnyPhotosLoading: Bool {
         let galleryLoading = photoLoadingState == .loading
         let externalLoading = externalReviewPhotoLoadingState == .loading
-        return galleryLoading || externalLoading || !postsLoadingFinished
+        return galleryLoading || externalLoading || !postsLoadingFinished || enrichmentPending || insightsPending
     }
 
     /// Whether all place gallery photos have been loaded.

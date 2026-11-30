@@ -50,6 +50,14 @@ class SelectedPlaceViewModel: ObservableObject {
 
     /// In-flight enrichment for the current selection; cancelled when a new place is selected.
     private var enrichmentTask: Task<Void, Never>?
+    /// True while enrichAndSetup's resolvePlace is running (isFetchingFreshDetails covers the other path).
+    private var isEnrichingPlace = false
+
+    /// True while resolvePlace / fetchPlaceDetails is already running for the current selection.
+    /// Photo fallback must not start a second fetch while this is true.
+    var isResolvingPlaceDetails: Bool {
+        selectionState.isFetchingFreshDetails || isEnrichingPlace
+    }
 
     /// In-flight fresh-details fetch for the current selection; cancelled when a new place is selected.
     private var freshDetailsTask: Task<Void, Never>?
@@ -135,6 +143,7 @@ class SelectedPlaceViewModel: ObservableObject {
         enrichmentTask = nil
         freshDetailsTask?.cancel()
         freshDetailsTask = nil
+        isEnrichingPlace = false
     }
 
     /// Whether the detail sheet is presented (bridged to PresentationService).
@@ -396,7 +405,13 @@ class SelectedPlaceViewModel: ObservableObject {
             return
         }
         let generation = selectionGeneration
+        isEnrichingPlace = true
         enrichmentTask = Task {
+            defer {
+                if generation == self.selectionGeneration {
+                    self.isEnrichingPlace = false
+                }
+            }
             do {
                 let enriched = try await placeRepository.resolvePlace(
                     googlePlaceId: place.googlePlaceId,

@@ -80,6 +80,10 @@ class PlaceDetailTabsViewModel: ObservableObject {
     private var photoFallbackTask: Task<Void, Never>?
     private var metadataRefreshTask: Task<Void, Never>?
     private var membershipTask: Task<Void, Never>?
+    /// True while startPhotoFallbackFetch is in flight (prevents a second fetch from refreshPlaceData).
+    private var isRunningPhotoFallbackFetch = false
+
+    private weak var selectedPlaceVM: SelectedPlaceViewModel?
 
     // MARK: - Initialization (Data-Driven - No ViewModel Dependencies in Child ViewModels)
     /// Creates PlaceDetailTabsViewModel with minimal ViewModel dependencies
@@ -95,6 +99,7 @@ class PlaceDetailTabsViewModel: ObservableObject {
         self.notificationManager = ServiceContainer.shared.notificationManager
         self.placeShareService = ServiceContainer.shared.placeShareService
         self.userSession = userSession
+        self.selectedPlaceVM = selectedPlaceVM
 
         // Create child ViewModels (all fully refactored - no ViewModel dependencies)
         let externalVideosVM = ExternalVideosViewModel()
@@ -320,6 +325,10 @@ class PlaceDetailTabsViewModel: ObservableObject {
             placeSaversViewModel.setPlace(place.id.uuidString)
             postsViewModel.setPlace(place)
         }
+
+        // If we skipped fallback because a resolve was in flight, run it now that details arrived
+        // (no-ops when photos are present or a fallback fetch already produced this refresh).
+        triggerPhotoFallbackIfNeeded(place)
     }
 
     /// Called by View when selected place changes.
@@ -487,6 +496,7 @@ class PlaceDetailTabsViewModel: ObservableObject {
         photoFallbackTask = nil
         metadataRefreshTask = nil
         membershipTask = nil
+        isRunningPhotoFallbackFetch = false
     }
 
     /// Whether a result requested for `placeId` (or the same Google place) still belongs to the place shown.
@@ -528,25 +538,69 @@ class PlaceDetailTabsViewModel: ObservableObject {
     }
 
     /// Hits the backend to fetch/store photos when the place has none, or only expiring Google links.
+    /// Skips the fetch while SelectedPlaceViewModel is already resolving details (selectPlaceAndFetchDetails
+    /// or enrichAndSetup) so the map and Explore paths do not double-fetch. After that resolve finishes,
+    /// this runs again only if photos are still missing.
     private func triggerPhotoFallbackIfNeeded(_ place: DetailPlace?) {
-        guard let place = place,
-              let googlePlaceId = place.googlePlaceId,
-              !googlePlaceId.isEmpty,
-              place.isCustom != true
-        else { return }
+        guard let place, !place.hasPlaceholderID, place.isCustom != true else {
+            placePhotosViewModel.markEnrichmentFinished()
+            return
+        }
 
         let urls = place.photoUrls ?? []
         let needsFallback = urls.isEmpty || urls.allSatisfy { ImageLoadingUtility.isTransientGoogleURL($0) }
-        guard needsFallback else { return }
+        guard needsFallback else {
+            placePhotosViewModel.markEnrichmentFinished()
+            return
+        }
 
+        if isRunningPhotoFallbackFetch {
+            return
+        }
+
+        placePhotosViewModel.markEnrichmentPending()
+
+        if selectedPlaceVM?.isResolvingPlaceDetails == true {
+            waitForInFlightResolveThenFallback(for: place)
+            return
+        }
+
+        guard let googlePlaceId = place.googlePlaceId, !googlePlaceId.isEmpty else {
+            placePhotosViewModel.markEnrichmentFinished()
+            return
+        }
+
+        startPhotoFallbackFetch(place: place, googlePlaceId: googlePlaceId)
+    }
+
+    /// Waits for an in-flight resolvePlace / fetchPlaceDetails, then fallback only if photos are still missing.
+    private func waitForInFlightResolveThenFallback(for place: DetailPlace) {
         let requestedId = place.id.uuidString
+        photoFallbackTask?.cancel()
         photoFallbackTask = Task { [weak self] in
-            guard let refreshed = try? await MesaBackendService.shared.fetchPlaceDetails(placeId: googlePlaceId, source: "google") else { return }
-            let merged = PlaceDataAssembler.merge(base: place, overlay: refreshed)
-            // The user moved to another place while this loaded: drop the result.
-            guard let self, !Task.isCancelled, self.isCurrent(requestedId, googlePlaceId: googlePlaceId) else { return }
-            self.refreshPlaceData(merged)
-            self.onPlaceMetadataRefreshed?(merged)
+            while let self, self.selectedPlaceVM?.isResolvingPlaceDetails == true, !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            guard let self, !Task.isCancelled, self.isCurrent(requestedId) else { return }
+            self.triggerPhotoFallbackIfNeeded(self.currentPlace)
+        }
+    }
+
+    /// Fetches Google place details and merges photos. Marks enrichment finished even if the fetch fails.
+    private func startPhotoFallbackFetch(place: DetailPlace, googlePlaceId: String) {
+        let requestedId = place.id.uuidString
+        isRunningPhotoFallbackFetch = true
+        photoFallbackTask = Task { [weak self] in
+            let refreshed = try? await MesaBackendService.shared.fetchPlaceDetails(placeId: googlePlaceId, source: "google")
+            guard let self else { return }
+            defer { self.isRunningPhotoFallbackFetch = false }
+            guard !Task.isCancelled, self.isCurrent(requestedId, googlePlaceId: googlePlaceId) else { return }
+            if let refreshed {
+                let merged = PlaceDataAssembler.merge(base: place, overlay: refreshed)
+                self.refreshPlaceData(merged)
+                self.onPlaceMetadataRefreshed?(merged)
+            }
+            self.placePhotosViewModel.markEnrichmentFinished()
         }
     }
 
