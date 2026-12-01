@@ -129,6 +129,7 @@ struct ExternalUserLightweightListPopupView: View {
             HStack(alignment: .center, spacing: 0) {
                 if showBackToProfileButton {
                     backToProfileButton
+                        .padding(.vertical, -8)
                 }
                 Text(viewModel.currentList.name)
                     .font(.title2)
@@ -137,8 +138,9 @@ struct ExternalUserLightweightListPopupView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            ListSheetCountRow(
-                text: "\(shown) place\(shown == 1 ? "" : "s")",
+            ListSheetHeaderDetails(
+                meta: "\(shown) place\(shown == 1 ? "" : "s")",
+                description: viewModel.currentList.description,
                 onFindTable: findTableAction
             )
         }
