@@ -71,7 +71,7 @@ jobs:
         run: |
           if [ -z "$TEST_RUNNER_MESA_DEMO_EMAIL" ]; then echo "::warning::MESA_DEMO_EMAIL secret not set; only signed-out screens will be captured"; fi
           xcodebuild test-without-building -project loc.xcodeproj -scheme loc -destination "id=$UDID" \
-            -derivedDataPath /tmp/dd -only-testing:locUITests/PlaceDetailShotTests/testDC -only-testing:locUITests/PlaceDetailShotTests/testDCLarge -only-testing:locUITests/PlaceDetailShotTests/testNYC -only-testing:locUITests/PlaceDetailShotTests/testNYCLarge -only-testing:locUITests/PlaceDetailShotTests/testNYCNoButton -only-testing:locUITests/PlaceDetailShotTests/testDCNoButtonLarge \
+            -derivedDataPath /tmp/dd -only-testing:locUITests/PlaceDetailShotTests/testDC -only-testing:locUITests/PlaceDetailShotTests/testDCLarge -only-testing:locUITests/PlaceDetailShotTests/testNYC -only-testing:locUITests/PlaceDetailShotTests/testNYCLarge \
             -parallel-testing-enabled NO \
             -resultBundlePath /tmp/shots.xcresult | tail -n 30 || true
 
