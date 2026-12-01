@@ -418,18 +418,16 @@ struct LightweightListPopupView: View {
                             .disabled(storyViewModel.isGenerating)
                             .accessibilityIdentifier("list.menu")
                         }
+                        // 44pt touch targets, but only 28pt of layout height so the meta line sits right under the title.
+                        .padding(.vertical, -8)
                     }
                 }
 
-                ListSheetCountRow(text: placeCountLine, onFindTable: findTableAction)
-
-                if let description = currentList.description, !description.isEmpty {
-                    Text(description)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 4)
-                }
+                ListSheetHeaderDetails(
+                    meta: placeCountLine,
+                    description: currentList.description,
+                    onFindTable: findTableAction
+                )
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)

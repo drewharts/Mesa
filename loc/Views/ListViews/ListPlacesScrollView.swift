@@ -31,12 +31,14 @@ struct ListPlacesScrollView: View {
     /// Loads every remaining place of the list so a selected chip shows all of its matches.
     var onLoadAll: (() async -> Void)? = nil
     /// Whether any place in the list can be reserved; "Find a table" stays hidden when false.
-    var hasReservablePlaces: Bool = true
+    /// Nil (the default) looks it up for `listId`, and keeps the button hidden until the answer is known.
+    var hasReservablePlaces: Bool? = nil
     /// When set, the "Find a table" button is hosted by the caller's header: receives its action while it should show, nil otherwise.
     var onHeaderFindTable: (((() -> Void)?) -> Void)? = nil
 
     @StateObject private var filterVM = ListTypeFilterViewModel()
     @StateObject private var findTableVM = FindTableViewModel()
+    @State private var lookedUpReservable: Bool?
     @ObservedObject private var sheetVM = ListMapSheetViewModel.shared
 
     static let rowTileSize: CGFloat = 150
@@ -54,7 +56,7 @@ struct ListPlacesScrollView: View {
     }
 
     /// Whether "Find a table" applies here: a full list (not "Places here") and the backend offers it.
-    private var showsFindTable: Bool { showsTypeFilter && listId != nil && hasReservablePlaces && findTableVM.isOffered }
+    private var showsFindTable: Bool { showsTypeFilter && listId != nil && (hasReservablePlaces ?? lookedUpReservable) == true && findTableVM.isOffered }
 
     /// Whether the entry button should show: until a search is running (then the status bar and chip take over).
     private var showsFindTableButton: Bool { showsFindTable && !findTableVM.isActive }
@@ -197,6 +199,11 @@ struct ListPlacesScrollView: View {
                 Task { await onLoadAll?() }
             }
             .onChange(of: listId) { _, _ in findTableVM.exit() }
+            .task(id: listId) {
+                guard hasReservablePlaces == nil, let listId else { return }
+                lookedUpReservable = nil
+                lookedUpReservable = await ExploreListsService.shared.listHasReservablePlaces(listId: listId) ?? true
+            }
             .onChange(of: showsFindTableButton, initial: true) { _, shows in
                 onHeaderFindTable?(shows ? { findTableVM.presentForm() } : nil)
             }
