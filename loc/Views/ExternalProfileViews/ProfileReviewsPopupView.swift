@@ -83,7 +83,6 @@ struct ProfileReviewsPopupView: View {
                 Text("\(viewModel.totalReviewedPlacesCount) place\(viewModel.totalReviewedPlacesCount == 1 ? "" : "s")")
                     .font(.caption)
                     .foregroundColor(.gray)
-                    .padding(.top, -8)
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)

@@ -53,7 +53,6 @@ struct NearbyDiscoverySheet: View {
                 Text("\(viewModel.mapItems.count) place\(viewModel.mapItems.count == 1 ? "" : "s") nearby")
                     .font(.caption)
                     .foregroundColor(.secondary)
-                    .padding(.top, -8)
             }
         }
         .padding(.horizontal, 20)

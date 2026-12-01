@@ -22,7 +22,7 @@ enum ListSheetDetent: String, CaseIterable {
     var presentationDetent: PresentationDetent {
         switch self {
         case .peek: return .height(Self.peekHeight)
-        case .half: return .fraction(0.5)
+        case .half: return .fraction(SheetHeights.mediumFraction)
         case .full: return .large
         }
     }
@@ -33,7 +33,7 @@ enum ListSheetDetent: String, CaseIterable {
         case .peek:
             let screenHeight = max(UIScreen.main.bounds.height, 1)
             return min(Self.peekHeight / screenHeight, 0.5)
-        case .half: return 0.5
+        case .half: return SheetHeights.mediumFraction
         case .full: return 0.9
         }
     }

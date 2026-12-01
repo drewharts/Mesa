@@ -184,7 +184,6 @@ struct PlaceListPopupView<CardView: View, HeaderAccessory: View>: View {
                     .font(.caption)
                     .contentTransition(.numericText())
                     .foregroundColor(.secondary)
-                    .padding(.top, -8)
             }
         }
         .padding(.horizontal, 20)

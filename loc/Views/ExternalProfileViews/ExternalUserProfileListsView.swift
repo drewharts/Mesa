@@ -288,7 +288,6 @@ struct ExternalUserListPopupView: View {
                 Text("\(currentList.place_count) place\(currentList.place_count == 1 ? "" : "s")")
                     .font(.caption)
                     .foregroundColor(.gray)
-                    .padding(.top, -8)
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)

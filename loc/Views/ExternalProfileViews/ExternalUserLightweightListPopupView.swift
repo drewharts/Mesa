@@ -33,6 +33,8 @@ struct ExternalUserLightweightListPopupView: View {
 
     @State private var navigationPath = NavigationPath()
     @State private var hasInitiallyAppeared = false
+    /// "Find a table" action reported by the places list while the button should show in the header; nil hides it.
+    @State private var findTableAction: (() -> Void)?
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
@@ -122,30 +124,26 @@ struct ExternalUserLightweightListPopupView: View {
     // MARK: - Popup Header
 
     private var popupHeader: some View {
-        VStack(spacing: 12) {
-            HStack {
+        let shown = sheetVM.headerPlaceCount(total: viewModel.displayedPlaceCount)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 0) {
                 if showBackToProfileButton {
                     backToProfileButton
                 }
-                Spacer()
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-
-            VStack(spacing: 4) {
                 Text(viewModel.currentList.name)
                     .font(.title2)
                     .fontWeight(.bold)
                     .foregroundColor(.primary)
-
-                let shown = sheetVM.headerPlaceCount(total: viewModel.displayedPlaceCount)
-                Text("\(shown) place\(shown == 1 ? "" : "s")")
-                    .font(.caption)
-                    .contentTransition(.numericText())
-                    .foregroundColor(.gray)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 20)
+            ListSheetCountRow(
+                text: "\(shown) place\(shown == 1 ? "" : "s")",
+                onFindTable: findTableAction
+            )
         }
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
         .padding(.bottom, 10)
     }
 
@@ -156,6 +154,8 @@ struct ExternalUserLightweightListPopupView: View {
             Image(systemName: "xmark")
                 .font(.body)
                 .foregroundColor(.gray)
+                .frame(width: 44, height: 44, alignment: .leading)
+                .contentShape(Rectangle())
         }
     }
 
@@ -213,7 +213,9 @@ struct ExternalUserLightweightListPopupView: View {
             onOpenDetail: { openPlaceDetail($0) },
             onRemove: nil,
             showsTypeFilter: true,
-            listId: listId
+            listId: listId,
+            // With several lists paged side by side the header can't tell whose action it holds, so each page keeps its inline button.
+            onHeaderFindTable: viewModel.lists.count > 1 ? nil : { findTableAction = $0 }
         )
     }
 }
