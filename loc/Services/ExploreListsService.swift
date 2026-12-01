@@ -235,6 +235,7 @@ final class ExploreListsService {
 
     /// Returns whether at least one place in the list has a Resy venue; nil when the lookup fails.
     func listHasReservablePlaces(listId: String) async -> Bool? {
+        if ProcessInfo.processInfo.arguments.contains("-MesaNoFindTable") { return false } // screenshot harness only
         do {
             let rows: [ListItemRow] = try await supabase.client
                 .from("place_list_items")
