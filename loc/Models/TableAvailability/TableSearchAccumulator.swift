@@ -21,7 +21,8 @@ struct TableSearchAccumulator {
     private(set) var processedChunks = 0
     private(set) var failedChunks = 0
     private(set) var checkedOnProvider = 0
-    private(set) var providerName: String?
+    /// Providers seen across all chunks so far, in display order.
+    private(set) var providerNames: [String] = []
     private var processedIds = Set<String>()
 
     /// Starts a search over `total` places in `chunkCount` requests, optionally seeded with cached places.
@@ -37,7 +38,7 @@ struct TableSearchAccumulator {
         processedIds.formUnion(chunk.map { $0.lowercased() })
         processedIds.formUnion(response.places.map(\.id))
         checkedOnProvider += response.checked
-        if providerName == nil, !response.places.isEmpty { providerName = response.providerName }
+        providerNames = ReservationLink.orderedProviderNames(providerNames + response.providerNames)
         finish(chunk: chunk)
     }
 
@@ -51,6 +52,9 @@ struct TableSearchAccumulator {
         processedChunks += 1
         processedPlaces = min(processedPlaces + chunk.count, total)
     }
+
+    /// "Resy & OpenTable" for every provider seen so far, or nil before any place came back.
+    var providerName: String? { ReservationLink.joinedProviderNames(providerNames) }
 
     /// True once every chunk has answered or failed.
     var isComplete: Bool { processedChunks >= chunkCount }

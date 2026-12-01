@@ -87,6 +87,16 @@ final class TableSearchPlannerTests: XCTestCase {
         XCTAssertEqual(acc.fraction, 1)
     }
 
+    func testAccumulatorProviderLabelCoversEveryChunk() {
+        var acc = TableSearchAccumulator(total: 20, chunkCount: 2)
+        XCTAssertNil(acc.providerName)
+        acc.applySuccess(chunk: ids(10), response: response([place("p000", time: "19:00")]))
+        XCTAssertEqual(acc.providerName, "Resy")
+        let ot = PlaceTableAvailability(placeId: "p011", provider: "opentable", status: .noTables)
+        acc.applySuccess(chunk: Array(ids(20).suffix(10)), response: response([ot]))
+        XCTAssertEqual(acc.providerName, "Resy & OpenTable")
+    }
+
     func testFailedChunkDoesNotKillSearch() {
         var acc = TableSearchAccumulator(total: 20, chunkCount: 2)
         acc.applyFailure(chunk: ids(10))

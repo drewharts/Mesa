@@ -167,9 +167,13 @@ struct TableAvailabilityResponse: Decodable, Equatable {
         !places.isEmpty && places.allSatisfy { $0.status == .error }
     }
 
-    /// Display name of the booking provider ("Resy" when the response does not say).
+    /// Display names of the providers in this response, e.g. ["Resy", "OpenTable"].
+    var providerNames: [String] {
+        ReservationLink.orderedProviderNames(places.map(\.provider))
+    }
+
+    /// Label for the providers checked: "Resy", "OpenTable" or "Resy & OpenTable" ("Resy" when the response does not say).
     var providerName: String {
-        let named = places.compactMap { ReservationLink.providerDisplayName($0.provider) }.first
-        return named ?? "Resy"
+        ReservationLink.joinedProviderNames(providerNames) ?? "Resy"
     }
 }

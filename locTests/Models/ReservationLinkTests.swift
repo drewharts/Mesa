@@ -66,4 +66,18 @@ final class ReservationLinkTests: XCTestCase {
         XCTAssertFalse(ReservationLink.isReservableCategory(["Park"]))
         XCTAssertFalse(ReservationLink.isReservableCategory(nil))
     }
+
+    func testJoinedProviderNames() {
+        XCTAssertNil(ReservationLink.joinedProviderNames([]))
+        XCTAssertEqual(ReservationLink.joinedProviderNames(["Resy"]), "Resy")
+        XCTAssertEqual(ReservationLink.joinedProviderNames(["Resy", "OpenTable"]), "Resy & OpenTable")
+        XCTAssertEqual(ReservationLink.joinedProviderNames(["Resy", "OpenTable", "Tock"]), "Resy, OpenTable & Tock")
+        XCTAssertEqual(ReservationLink.orderedProviderNames(["opentable", nil, "resy", "foo", "OpenTable"]), ["Resy", "OpenTable"])
+    }
+
+    func testOpenTableRestrefLinkIsAccepted() throws {
+        let link = try decode(#"{"provider":"opentable","url":"https://www.opentable.com/booking/restref/availability?rid=1&restref=1&datetime=2026-12-08T19%3A00&covers=2"}"#)
+        XCTAssertEqual(link.destinationURL?.host, "www.opentable.com")
+        XCTAssertEqual(link.buttonLabelText, "Reserve · OpenTable")
+    }
 }
