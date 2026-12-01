@@ -2,13 +2,18 @@
 //  PlaceDetailShotTests.swift
 //  locUITests
 //
-//  Verification screenshots for the other-user profile header (temporary harness
-//  on feature/pdc-shots-profilename). Read-only: signs in and views, writes nothing.
+//  Verification screenshots for the sheet open height and list sheet header (temporary harness on feature/pdc-shots-sheet*).
+//  Driven by .github/workflows/screenshots.yml. Read-only.
 //
 
 import XCTest
 
 final class PlaceDetailShotTests: XCTestCase {
+    private let genkiId = "62880881-793E-4D42-8094-F9E1C7EFD353"
+    private let storeId = "65B0E6C7-6D88-4DA8-8D17-4A9CF402867A"
+    private let guesthouseId = "6FF10E7A-60E2-4D77-B7A8-7BBAC6F8D2FC"
+    private let dcListId = "6B53DF3B-779B-570F-AC86-2562F43E08BE"
+    private let nycListId = "389894C6-3EE7-49D1-8D10-86DCAE238B7D"
 
     override func setUpWithError() throws {
         continueAfterFailure = true
@@ -22,65 +27,29 @@ final class PlaceDetailShotTests: XCTestCase {
         }
     }
 
-    func testExploreUserProfile() throws {
-        let app = launch(scene: "exploreuser")
-        waitForScene(in: app, kind: "explore")
-        let back = element("profile.external.back", in: app)
-        let name = element("profile.external.name", in: app)
-        _ = back.waitForExistence(timeout: 90)
-        _ = name.waitForExistence(timeout: 30)
-        sleep(8)
-        waitForImages(in: app)
-        let nameLabel = name.exists ? name.label : "none"
-        let follow = element("profile.external.follow", in: app)
-        attach("01_explore_user", app: app, note: "back=\(back.exists ? 1 : 0) name=\(name.exists ? 1 : 0) label=\(nameLabel) follow=\(follow.exists ? 1 : 0)")
-        app.terminate()
-    }
+    func testGenkiMap() throws { try capture(prefix: "20_genki_map", scene: "place:\(genkiId):Genki Omakase") }
+    func testGenkiExplore() throws { try capture(prefix: "21_genki_explore", scene: "exploreplace:\(genkiId)", isExplore: true) }
+    func testListDC() throws { try captureList(prefix: "30_list_dc", listId: dcListId) }
+    func testListNYC() throws { try captureList(prefix: "31_list_nyc", listId: nycListId) }
 
-    func testListCreatorProfile() throws {
+    /// Explore tab: open the first list card so the tab sheet lowers to its medium height.
+    func testExploreList() throws {
         let app = launch(scene: "explore")
         waitForScene(in: app, kind: "explore")
         let lists = app.descendants(matching: .any).matching(identifier: "explore.list")
         _ = lists.firstMatch.waitForExistence(timeout: 60)
-        var opened = false
-        for index in 0..<8 where !opened {
+        for index in 0..<8 {
             let card = lists.element(boundBy: index)
             guard card.exists else { break }
             if !card.isHittable { app.swipeUp(); sleep(1) }
             card.tap()
-            let creator = element("list.creator", in: app)
-            if creator.waitForExistence(timeout: 20) {
-                sleep(4)
-                attach("02_list_before_creator", app: app, note: "creator=1 label=\(creator.label)")
-                creator.tap()
-                opened = true
-            } else {
-                let back = app.buttons["Back"].firstMatch
-                if back.exists { back.tap() }
-                sleep(2)
-            }
+            break
         }
-        let back = element("profile.external.back", in: app)
-        let name = element("profile.external.name", in: app)
-        _ = back.waitForExistence(timeout: 40)
-        sleep(8)
+        sleep(25)
         waitForImages(in: app)
-        attach("03_list_creator", app: app, note: "opened=\(opened ? 1 : 0) back=\(back.exists ? 1 : 0) name=\(name.exists ? 1 : 0) label=\(name.exists ? name.label : "none")")
+        attach("32_explore_list", app: app)
         app.terminate()
     }
-
-    func testOwnProfile() throws {
-        let app = launch(scene: "profile")
-        waitForScene(in: app, kind: "profile")
-        sleep(8)
-        waitForImages(in: app)
-        let ownName = element("profile.name", in: app)
-        let inlineBack = element("profile.external.back", in: app)
-        attach("04_own_profile", app: app, note: "ownName=\(ownName.exists ? 1 : 0) label=\(ownName.exists ? ownName.label : "none") externalBack=\(inlineBack.exists ? 1 : 0)")
-        app.terminate()
-    }
-
-    // MARK: - Helpers
 
     private func launch(scene: String) -> XCUIApplication {
         let env = ProcessInfo.processInfo.environment
@@ -93,19 +62,70 @@ final class PlaceDetailShotTests: XCTestCase {
         return app
     }
 
-    private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    /// Map list sheet at its initial height.
+    private func captureList(prefix: String, listId: String) throws {
+        let app = launch(scene: "list:\(listId)")
+        waitForScene(in: app, kind: "list")
+        let findTable = app.descendants(matching: .any).matching(identifier: "list.findTable").firstMatch
+        _ = findTable.waitForExistence(timeout: 60)
+        sleep(15)
+        waitForImages(in: app)
+        attach(prefix, app: app)
+        app.terminate()
     }
 
-    private func attach(_ name: String, app: XCUIApplication, note: String) {
+    private func capture(prefix: String, scene: String, isExplore: Bool = false) throws {
+        let env = ProcessInfo.processInfo.environment
+        let app = XCUIApplication()
+        app.launchArguments += ["-MesaScreenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["MESA_SCREENSHOT_SCENE"] = scene
+        app.launchEnvironment["MESA_DEMO_EMAIL"] = env["MESA_DEMO_EMAIL"] ?? ""
+        app.launchEnvironment["MESA_DEMO_PASSWORD"] = env["MESA_DEMO_PASSWORD"] ?? ""
+        app.launch()
+        let kind = String(scene.split(separator: ":").first ?? "place")
+        waitForScene(in: app, kind: kind)
+        if isExplore { waitForExplorePlace(in: app) }
+        // Insights priority photos and the Google photo fallback are not tracked
+        // by the readiness probe; give them a long window after the sheet is open.
+        sleep(isExplore ? 35 : 20)
+        waitForPhotoRow(in: app, timeout: 45)
+        waitForImages(in: app)
+        attach("\(prefix)_top", app: app)
+        app.terminate()
+    }
+
+    private func attach(_ name: String, app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
-        let diag = XCTAttachment(string: "\(name) \(readiness(in: app) ?? "no probe");\(note)")
+        let photos = hasPhotoRow(in: app) ? "photos=1" : "photos=0"
+        let diag = XCTAttachment(string: "\(name) \(readiness(in: app) ?? "no probe");\(photos)")
         diag.name = "diag_\(name)"
         diag.lifetime = .keepAlways
         add(diag)
+    }
+
+    private func hasPhotoRow(in app: XCUIApplication) -> Bool {
+        app.descendants(matching: .any).matching(identifier: "place.detail.photos").firstMatch.exists
+    }
+
+    /// Explore scene is marked ready when the tab opens, before the place is pushed.
+    private func waitForExplorePlace(in app: XCUIApplication, timeout: TimeInterval = 150) {
+        let back = app.descendants(matching: .any).matching(identifier: "place.detail.back").firstMatch
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if back.exists { return }
+            sleep(2)
+        }
+    }
+
+    private func waitForPhotoRow(in app: XCUIApplication, timeout: TimeInterval) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if hasPhotoRow(in: app) { return }
+            sleep(2)
+        }
     }
 
     private func readiness(in app: XCUIApplication) -> String? {
@@ -117,12 +137,13 @@ final class PlaceDetailShotTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH[c] 'Loading'")).count > 0
     }
 
-    private func waitForScene(in app: XCUIApplication, kind: String) {
+    private func waitForScene(in app: XCUIApplication, kind: String = "place") {
         let deadline = Date().addingTimeInterval(150)
         var idle = 0
         while Date() < deadline {
             if let value = readiness(in: app) {
-                let ready = value.contains("scene=\(kind)") && value.contains("shimmer=0") && !isLoading(app)
+                let ready = value.contains("scene=\(kind)") && value.contains("shimmer=0") && value.contains("images=1")
+                    && value.contains("pfp=1") && !isLoading(app)
                 idle = ready ? idle + 1 : 0
                 if idle >= 3 { return }
             }
