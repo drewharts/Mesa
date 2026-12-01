@@ -44,6 +44,8 @@ struct LightweightListPopupView: View {
     @State private var hasInitiallyAppeared = false
     /// Set once the list's places are loaded; earlier pending pin taps wait for consumePendingHighlight().
     @State private var hasLoadedPlaces = false
+    /// "Find a table" action reported by the places list while the button should show in the header; nil hides it.
+    @State private var findTableAction: (() -> Void)?
 
     // Convenience initializer for single list (backward compatibility)
     init(list: LightweightPlaceList, listsVM: ProfileListsViewModel, reviewsVM: ProfileReviewsViewModel, places: [LightweightPlace] = []) {
@@ -322,8 +324,8 @@ struct LightweightListPopupView: View {
                         .font(.title2)
                         .fontWeight(.bold)
                         .foregroundColor(.primary)
-
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
                     // Action buttons: overflow menu
                     if let userId = profile.user?.id {
@@ -419,11 +421,7 @@ struct LightweightListPopupView: View {
                     }
                 }
 
-                Text(placeCountLine)
-                    .font(.caption)
-                    .contentTransition(.numericText())
-                    .foregroundColor(.gray)
-                    .padding(.top, -8)
+                ListSheetCountRow(text: placeCountLine, onFindTable: findTableAction)
 
                 if let description = currentList.description, !description.isEmpty {
                     Text(description)
@@ -434,7 +432,7 @@ struct LightweightListPopupView: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 12)
+            .padding(.top, 20)
             
         }
         .padding(.bottom, 8)
@@ -462,7 +460,8 @@ struct LightweightListPopupView: View {
             onRemove: removePlaceAction,
             showsTypeFilter: true,
             listId: listId,
-            onLoadAll: { await paginationVM.loadAllPlaces(for: listId, expectedCount: displayedPlaceCount) }
+            onLoadAll: { await paginationVM.loadAllPlaces(for: listId, expectedCount: displayedPlaceCount) },
+            onHeaderFindTable: { findTableAction = $0 }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

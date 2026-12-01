@@ -7,7 +7,7 @@
 
 import CoreGraphics
 
-/// Where the tab sheet rests: half the map area (map stays usable above it) or nearly full.
+/// Where the tab sheet rests: a bit under half the map area (map stays usable above it) or nearly full.
 enum TabSheetDetent {
     case medium
     case large
@@ -15,7 +15,7 @@ enum TabSheetDetent {
     /// Fraction of the available map area the sheet covers at this detent.
     var fraction: CGFloat {
         switch self {
-        case .medium: return 0.5
+        case .medium: return SheetHeights.mediumFraction
         case .large: return 1
         }
     }
