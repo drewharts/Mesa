@@ -10,6 +10,8 @@ import SwiftUI
 
 struct ExternalUserProfileContentView: View {
     @ObservedObject var viewModel: ExternalUserProfileViewModel
+    /// Inline back on the avatar row. When set, the system navigation bar is hidden.
+    var onBack: (() -> Void)? = nil
     @EnvironmentObject var profileVM: ProfileViewModel
     @EnvironmentObject var userSession: UserSession
     @EnvironmentObject var detailPlaceVM: DetailPlaceViewModel
@@ -23,13 +25,35 @@ struct ExternalUserProfileContentView: View {
     @State private var showFollowers = false
     @State private var showFollowing = false
 
+    /// True when this profile was pushed in a tab sheet that hides its title strip.
+    private var showsInlineBack: Bool { onBack != nil }
+
+    /// Parent-provided back action for the inline chevron.
+    private func goBack() {
+        onBack?()
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 // Profile Picture (left) + name/follow counts (right), Follow button below —
                 // condensed horizontal header so more content is visible without scrolling.
                 VStack(spacing: 12) {
-                    HStack(alignment: .top, spacing: 14) {
+                    HStack(alignment: .top, spacing: 10) {
+                        if showsInlineBack {
+                            Button(action: goBack) {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundColor(.primary)
+                                    .frame(width: 32, height: 28)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("Back")
+                            .accessibilityIdentifier("profile.external.back")
+                            // 28pt matches one line of .title3 so the chevron sits level with the name.
+                            .padding(.top, 2)
+                        }
+
                         UserProfileProfilePictureView(profilePhotoURL: viewModel.user.profilePhotoURL)
 
                         VStack(alignment: .leading, spacing: 4) {
@@ -38,6 +62,7 @@ struct ExternalUserProfileContentView: View {
                                     .font(.title3)
                                     .fontWeight(.bold)
                                     .foregroundColor(.black)
+                                    .accessibilityIdentifier("profile.external.name")
 
                                 ProfileSocialLinksRow(
                                     instagramUsername: viewModel.user.instagramUsername,
@@ -84,7 +109,8 @@ struct ExternalUserProfileContentView: View {
                     }
                     .accessibilityIdentifier("profile.external.follow")
                 }
-                .padding(.horizontal, 20)
+                .padding(.leading, showsInlineBack ? 8 : 20)
+                .padding(.trailing, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 16)
 
@@ -124,6 +150,8 @@ struct ExternalUserProfileContentView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(showsInlineBack)
+        .toolbar(showsInlineBack ? .hidden : .automatic, for: .navigationBar)
         .background(
             Group {
                 NavigationLink(

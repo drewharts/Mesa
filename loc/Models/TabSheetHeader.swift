@@ -42,4 +42,17 @@ struct TabSheetHeader {
 
     /// True when there is a second line (creator chip and/or detail text).
     var hasDetailLine: Bool { !hidesStripContent && (creator != nil || detail != nil || onFindTable != nil) }
+
+    /// Header for another user's profile in a tab sheet. The page draws the name beside the avatar, so the strip is grabber-only.
+    static func userProfile(id: String, onBack: @escaping () -> Void) -> TabSheetHeader {
+        TabSheetHeader(
+            id: "user-\(id)",
+            title: "",
+            creator: nil,
+            detail: nil,
+            onBack: onBack,
+            onShare: nil,
+            hidesStripContent: true
+        )
+    }
 }
