@@ -7,7 +7,7 @@ name: App Store screenshots
 on:
   # workflow_dispatch only works once this file is on the default branch; until then push to this branch.
   push:
-    branches: [feature/pdc-shots-sheet-after]
+    branches: [feature/pdc-shots-hdr-before]
   workflow_dispatch:
     inputs:
       only:
@@ -71,7 +71,7 @@ jobs:
         run: |
           if [ -z "$TEST_RUNNER_MESA_DEMO_EMAIL" ]; then echo "::warning::MESA_DEMO_EMAIL secret not set; only signed-out screens will be captured"; fi
           xcodebuild test-without-building -project loc.xcodeproj -scheme loc -destination "id=$UDID" \
-            -derivedDataPath /tmp/dd -only-testing:locUITests/PlaceDetailShotTests/testListDCLargeText -only-testing:locUITests/PlaceDetailShotTests/testListNYCLargeText \
+            -derivedDataPath /tmp/dd -only-testing:locUITests/PlaceDetailShotTests/testDC -only-testing:locUITests/PlaceDetailShotTests/testDCLarge -only-testing:locUITests/PlaceDetailShotTests/testNYC -only-testing:locUITests/PlaceDetailShotTests/testNYCLarge -only-testing:locUITests/PlaceDetailShotTests/testNYCNoButton -only-testing:locUITests/PlaceDetailShotTests/testDCNoButtonLarge \
             -parallel-testing-enabled NO \
             -resultBundlePath /tmp/shots.xcresult | tail -n 30 || true
 

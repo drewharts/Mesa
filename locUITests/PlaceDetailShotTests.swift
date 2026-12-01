@@ -27,37 +27,19 @@ final class PlaceDetailShotTests: XCTestCase {
         }
     }
 
-    func testGenkiMap() throws { try capture(prefix: "20_genki_map", scene: "place:\(genkiId):Genki Omakase") }
-    func testGenkiExplore() throws { try capture(prefix: "21_genki_explore", scene: "exploreplace:\(genkiId)", isExplore: true) }
-    func testListDC() throws { try captureList(prefix: "30_list_dc", listId: dcListId) }
-    /// Large Dynamic Type makes the long list title wrap to two lines, like it does on a narrower phone.
-    func testListDCLargeText() throws { try captureList(prefix: "40_list_dc_large", listId: dcListId, largeText: true) }
-    func testListNYCLargeText() throws { try captureList(prefix: "41_list_nyc_large", listId: nycListId, largeText: true) }
-    func testListNYC() throws { try captureList(prefix: "31_list_nyc", listId: nycListId) }
+    func testDC() throws { try captureList(prefix: "50_dc", listId: dcListId) }
+    func testDCLarge() throws { try captureList(prefix: "51_dc_large", listId: dcListId, largeText: true) }
+    func testNYC() throws { try captureList(prefix: "52_nyc", listId: nycListId) }
+    func testNYCLarge() throws { try captureList(prefix: "53_nyc_large", listId: nycListId, largeText: true) }
+    /// Forces the lookup to report "no reservable places" (harness-only flag) to see the header without the button.
+    func testNYCNoButton() throws { try captureList(prefix: "54_nyc_nobutton", listId: nycListId, noButton: true, waitForButton: false) }
+    func testDCNoButtonLarge() throws { try captureList(prefix: "55_dc_nobutton_large", listId: dcListId, largeText: true, noButton: true, waitForButton: false) }
 
-    /// Explore tab: open the first list card so the tab sheet lowers to its medium height.
-    func testExploreList() throws {
-        let app = launch(scene: "explore")
-        waitForScene(in: app, kind: "explore")
-        let lists = app.descendants(matching: .any).matching(identifier: "explore.list")
-        _ = lists.firstMatch.waitForExistence(timeout: 60)
-        for index in 0..<8 {
-            let card = lists.element(boundBy: index)
-            guard card.exists else { break }
-            if !card.isHittable { app.swipeUp(); sleep(1) }
-            card.tap()
-            break
-        }
-        sleep(25)
-        waitForImages(in: app)
-        attach("32_explore_list", app: app)
-        app.terminate()
-    }
-
-    private func launch(scene: String, largeText: Bool = false) -> XCUIApplication {
+    private func launch(scene: String, largeText: Bool = false, noButton: Bool = false) -> XCUIApplication {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
         app.launchArguments += ["-MesaScreenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if noButton { app.launchArguments += ["-MesaNoFindTable"] }
         if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"] }
         app.launchEnvironment["MESA_SCREENSHOT_SCENE"] = scene
         app.launchEnvironment["MESA_DEMO_EMAIL"] = env["MESA_DEMO_EMAIL"] ?? ""
@@ -67,11 +49,11 @@ final class PlaceDetailShotTests: XCTestCase {
     }
 
     /// Map list sheet at its initial height.
-    private func captureList(prefix: String, listId: String, largeText: Bool = false) throws {
-        let app = launch(scene: "list:\(listId)", largeText: largeText)
+    private func captureList(prefix: String, listId: String, largeText: Bool = false, noButton: Bool = false, waitForButton: Bool = true) throws {
+        let app = launch(scene: "list:\(listId)", largeText: largeText, noButton: noButton)
         waitForScene(in: app, kind: "list")
         let findTable = app.descendants(matching: .any).matching(identifier: "list.findTable").firstMatch
-        _ = findTable.waitForExistence(timeout: 60)
+        _ = findTable.waitForExistence(timeout: waitForButton ? 60 : 10)
         sleep(15)
         waitForImages(in: app)
         attach(prefix, app: app)
