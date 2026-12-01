@@ -7,7 +7,7 @@ name: App Store screenshots
 on:
   # workflow_dispatch only works once this file is on the default branch; until then push to this branch.
   push:
-    branches: [feature/pdc-shots-savelists]
+    branches: [feature/pdc-shots-profilename]
   workflow_dispatch:
     inputs:
       only:

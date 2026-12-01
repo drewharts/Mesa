@@ -2,8 +2,8 @@
 //  PlaceDetailShotTests.swift
 //  locUITests
 //
-//  Verification screenshots for saved lists (temporary harness on feature/pdc-shots-savelists).
-//  Saves go to an in-memory DEBUG service (ScreenshotListSaveService); nothing is written to production.
+//  Verification screenshots for the other-user profile header (temporary harness
+//  on feature/pdc-shots-profilename). Read-only: signs in and views, writes nothing.
 //
 
 import XCTest
@@ -22,66 +22,75 @@ final class PlaceDetailShotTests: XCTestCase {
         }
     }
 
-    func testSavedListFlow() throws {
+    func testExploreUserProfile() throws {
+        let app = launch(scene: "exploreuser")
+        waitForScene(in: app, kind: "explore")
+        let back = element("profile.external.back", in: app)
+        let name = element("profile.external.name", in: app)
+        _ = back.waitForExistence(timeout: 90)
+        _ = name.waitForExistence(timeout: 30)
+        sleep(8)
+        waitForImages(in: app)
+        let nameLabel = name.exists ? name.label : "none"
+        let follow = element("profile.external.follow", in: app)
+        attach("01_explore_user", app: app, note: "back=\(back.exists ? 1 : 0) name=\(name.exists ? 1 : 0) label=\(nameLabel) follow=\(follow.exists ? 1 : 0)")
+        app.terminate()
+    }
+
+    func testListCreatorProfile() throws {
+        let app = launch(scene: "explore")
+        waitForScene(in: app, kind: "explore")
+        let lists = app.descendants(matching: .any).matching(identifier: "explore.list")
+        _ = lists.firstMatch.waitForExistence(timeout: 60)
+        var opened = false
+        for index in 0..<8 where !opened {
+            let card = lists.element(boundBy: index)
+            guard card.exists else { break }
+            if !card.isHittable { app.swipeUp(); sleep(1) }
+            card.tap()
+            let creator = element("list.creator", in: app)
+            if creator.waitForExistence(timeout: 20) {
+                sleep(4)
+                attach("02_list_before_creator", app: app, note: "creator=1 label=\(creator.label)")
+                creator.tap()
+                opened = true
+            } else {
+                let back = app.buttons["Back"].firstMatch
+                if back.exists { back.tap() }
+                sleep(2)
+            }
+        }
+        let back = element("profile.external.back", in: app)
+        let name = element("profile.external.name", in: app)
+        _ = back.waitForExistence(timeout: 40)
+        sleep(8)
+        waitForImages(in: app)
+        attach("03_list_creator", app: app, note: "opened=\(opened ? 1 : 0) back=\(back.exists ? 1 : 0) name=\(name.exists ? 1 : 0) label=\(name.exists ? name.label : "none")")
+        app.terminate()
+    }
+
+    func testOwnProfile() throws {
+        let app = launch(scene: "profile")
+        waitForScene(in: app, kind: "profile")
+        sleep(8)
+        waitForImages(in: app)
+        let ownName = element("profile.name", in: app)
+        let inlineBack = element("profile.external.back", in: app)
+        attach("04_own_profile", app: app, note: "ownName=\(ownName.exists ? 1 : 0) label=\(ownName.exists ? ownName.label : "none") externalBack=\(inlineBack.exists ? 1 : 0)")
+        app.terminate()
+    }
+
+    // MARK: - Helpers
+
+    private func launch(scene: String) -> XCUIApplication {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
         app.launchArguments += ["-MesaScreenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launchEnvironment["MESA_SCREENSHOT_SCENE"] = "explore"
+        app.launchEnvironment["MESA_SCREENSHOT_SCENE"] = scene
         app.launchEnvironment["MESA_DEMO_EMAIL"] = env["MESA_DEMO_EMAIL"] ?? ""
         app.launchEnvironment["MESA_DEMO_PASSWORD"] = env["MESA_DEMO_PASSWORD"] ?? ""
         app.launch()
-        waitForScene(in: app, kind: "explore")
-
-        // The demo account owns the featured list (no Save on your own list), so open other creators' lists until one offers Save.
-        let save = element("list.save", in: app)
-        var found = false
-        var tried: [String] = []
-        let cards = app.descendants(matching: .any).matching(identifier: "explore.list")
-        _ = cards.firstMatch.waitForExistence(timeout: 60)
-        for index in 0..<10 where !found {
-            let card = cards.element(boundBy: index)
-            guard card.exists else { break }
-            if !card.isHittable { app.swipeUp(); sleep(1) }
-            tried.append(card.label)
-            card.tap()
-            found = save.waitForExistence(timeout: 25)
-            if !found {
-                let back = app.buttons["Back"].firstMatch
-                if back.exists { back.tap() }
-                sleep(3)
-            }
-        }
-        let triedNote = tried.joined(separator: "|")
-        sleep(10)
-        waitForImages(in: app)
-        attach("01_list_save", app: app, note: "saveButton=\(found ? 1 : 0) tried=\(triedNote)")
-
-        if found {
-            save.tap()
-            sleep(4)
-        }
-        attach("02_list_saved", app: app, note: "label=\(save.exists ? save.label : "none")")
-
-        element("tab.profile", in: app).tap()
-        sleep(10)
-        let savedTile = element("profile.lists.savedFrom", in: app)
-        var swipes = 0
-        while !(savedTile.exists && savedTile.isHittable) && swipes < 25 {
-            app.swipeUp()
-            swipes += 1
-            sleep(1)
-        }
-        sleep(5)
-        waitForImages(in: app, timeout: 30)
-        attach("03_profile_saved", app: app, note: "savedTile=\(savedTile.exists ? 1 : 0) swipes=\(swipes)")
-
-        if savedTile.exists {
-            savedTile.tap()
-            sleep(12)
-            waitForImages(in: app, timeout: 30)
-            attach("04_saved_list_open", app: app, note: "bookmark=\(element("list.save", in: app).exists ? 1 : 0)")
-        }
-        app.terminate()
+        return app
     }
 
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
@@ -113,8 +122,7 @@ final class PlaceDetailShotTests: XCTestCase {
         var idle = 0
         while Date() < deadline {
             if let value = readiness(in: app) {
-                let ready = value.contains("scene=\(kind)") && value.contains("shimmer=0") && value.contains("images=1")
-                    && value.contains("pfp=1") && !isLoading(app)
+                let ready = value.contains("scene=\(kind)") && value.contains("shimmer=0") && !isLoading(app)
                 idle = ready ? idle + 1 : 0
                 if idle >= 3 { return }
             }

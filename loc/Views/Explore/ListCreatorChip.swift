@@ -18,6 +18,7 @@ struct ListCreatorChip: View {
             Button(action: onTap) { chip }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens profile")
+                .accessibilityIdentifier("list.creator")
         } else {
             chip
         }

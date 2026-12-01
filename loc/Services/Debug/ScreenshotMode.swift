@@ -10,7 +10,7 @@
 //  Environment:
 //    MESA_DEMO_EMAIL / MESA_DEMO_PASSWORD  demo account (from CI secrets; never committed)
 //    MESA_SCREENSHOT_SCENE                 map | explore | list:<id> | listpeek:<id> | place:<id>:<name> | trips:<id>
-//                                          | profile | tonight
+//                                          | profile | tonight | exploreuser | exploreplace:<id>
 //
 
 import Foundation
@@ -144,6 +144,10 @@ enum ScreenshotMode {
             AppTabRouter.shared.select(.explore)
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             NotificationCenter.default.post(name: .mesaScreenshotOpenExplorePlace, object: nil, userInfo: ["placeId": arg])
+        case "exploreuser":
+            AppTabRouter.shared.select(.explore)
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            await openExploreUser(userSession: userSession)
         case "place":
             let name = parts.count > 2 ? parts[2] : "Place"
             var components = URLComponents(string: "loc://place/\(arg)")
@@ -152,6 +156,14 @@ enum ScreenshotMode {
         default:
             break
         }
+    }
+
+    /// Fetches a recommended other user and pushes their profile on the Explore stack.
+    private static func openExploreUser(userSession: UserSession) async {
+        guard let uid = userSession.currentUserId else { return }
+        let users = (try? await ServiceContainer.shared.supabaseUserService.fetchRecommendedUsers(userId: uid, limit: 5)) ?? []
+        guard let profile = users.first, let data = try? JSONEncoder().encode(profile) else { return }
+        NotificationCenter.default.post(name: .mesaScreenshotOpenExploreUser, object: nil, userInfo: ["profile": data])
     }
 
     /// Switches to the Trips tab and opens a trip's itinerary over the map.
@@ -175,5 +187,7 @@ enum ScreenshotMode {
 extension Notification.Name {
     /// Screenshot mode: push a place's detail page onto the Explore sheet's stack.
     static let mesaScreenshotOpenExplorePlace = Notification.Name("mesaScreenshotOpenExplorePlace")
+    /// Screenshot mode: push another user's profile onto the Explore sheet's stack.
+    static let mesaScreenshotOpenExploreUser = Notification.Name("mesaScreenshotOpenExploreUser")
 }
 #endif
