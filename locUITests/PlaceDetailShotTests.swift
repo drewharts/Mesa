@@ -30,6 +30,9 @@ final class PlaceDetailShotTests: XCTestCase {
     func testGenkiMap() throws { try capture(prefix: "20_genki_map", scene: "place:\(genkiId):Genki Omakase") }
     func testGenkiExplore() throws { try capture(prefix: "21_genki_explore", scene: "exploreplace:\(genkiId)", isExplore: true) }
     func testListDC() throws { try captureList(prefix: "30_list_dc", listId: dcListId) }
+    /// Large Dynamic Type makes the long list title wrap to two lines, like it does on a narrower phone.
+    func testListDCLargeText() throws { try captureList(prefix: "40_list_dc_large", listId: dcListId, largeText: true) }
+    func testListNYCLargeText() throws { try captureList(prefix: "41_list_nyc_large", listId: nycListId, largeText: true) }
     func testListNYC() throws { try captureList(prefix: "31_list_nyc", listId: nycListId) }
 
     /// Explore tab: open the first list card so the tab sheet lowers to its medium height.
@@ -51,10 +54,11 @@ final class PlaceDetailShotTests: XCTestCase {
         app.terminate()
     }
 
-    private func launch(scene: String) -> XCUIApplication {
+    private func launch(scene: String, largeText: Bool = false) -> XCUIApplication {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
         app.launchArguments += ["-MesaScreenshotMode", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if largeText { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"] }
         app.launchEnvironment["MESA_SCREENSHOT_SCENE"] = scene
         app.launchEnvironment["MESA_DEMO_EMAIL"] = env["MESA_DEMO_EMAIL"] ?? ""
         app.launchEnvironment["MESA_DEMO_PASSWORD"] = env["MESA_DEMO_PASSWORD"] ?? ""
@@ -63,8 +67,8 @@ final class PlaceDetailShotTests: XCTestCase {
     }
 
     /// Map list sheet at its initial height.
-    private func captureList(prefix: String, listId: String) throws {
-        let app = launch(scene: "list:\(listId)")
+    private func captureList(prefix: String, listId: String, largeText: Bool = false) throws {
+        let app = launch(scene: "list:\(listId)", largeText: largeText)
         waitForScene(in: app, kind: "list")
         let findTable = app.descendants(matching: .any).matching(identifier: "list.findTable").firstMatch
         _ = findTable.waitForExistence(timeout: 60)
