@@ -32,6 +32,7 @@ struct locApp: App {
     init() {
         // Supabase is initialized via SupabaseManager.shared
         Analytics.setup()
+        ImageNetworkSetup.install()
         
         // Get services from container
         let services = ServiceContainer.shared

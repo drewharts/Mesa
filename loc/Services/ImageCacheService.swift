@@ -174,6 +174,8 @@ class ImageCacheService {
 
     /// Fetches an image with cache lookup, request deduplication, and optional downsampling.
     func fetchImage(for url: URL, targetSize: CGSize? = nil) async -> UIImage? {
+        // Billed Google Place Photo URLs are never fetched: every load costs a Google request.
+        if ImageLoadingUtility.isBilledGooglePhotoURL(url.absoluteString) { return nil }
         // Memory hit is cheap; disk read, decode and download all run off the main thread
         // (callers are SwiftUI .task blocks, which inherit the main actor).
         if let cached = memoryImage(for: url, targetSize: targetSize) { return cached }
