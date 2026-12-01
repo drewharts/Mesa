@@ -197,6 +197,17 @@ class ListsPlaceMutationsViewModel: ObservableObject {
     /// On failure, undoes the local change and rethrows.
     private func persistAdd(_ pending: PendingAdd) async throws {
         do {
+            // New search results may not have a `places` row yet (the backend can return the
+            // id before it finishes the insert). Writing the row first avoids a multi-second
+            // FK retry loop on place_list_items. A unique-conflict is fine: the existing
+            // insert path then resolves the real id by google_places_id.
+            if !pending.place.hasPlaceholderID {
+                do {
+                    try await placeService.ensurePlaceExists(place: pending.place)
+                } catch {
+                    print("⚠️ [ListsPlaceMutationsViewModel] ensurePlaceExists failed, continuing with list insert: \(error)")
+                }
+            }
             let savedPlaceId = try await SupabaseUserService.shared.addPlaceToList(
                 listId: pending.listId,
                 placeId: pending.placeId,
