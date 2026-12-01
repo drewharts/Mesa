@@ -3,7 +3,7 @@
 //  loc
 //
 //  DUMB Component: one line under the chip row while a table search is active. Shows what is being
-//  shown ("Checked N places on Resy · M have tables") and a clear way back to the full list.
+//  shown ("Checked N places on Resy & OpenTable · M have tables") and a clear way back to the full list.
 //
 
 import SwiftUI
