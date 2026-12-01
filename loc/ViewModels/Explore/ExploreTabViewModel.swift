@@ -242,9 +242,12 @@ final class ExploreTabViewModel: ObservableObject {
 
     /// Loads the featured lists, their owners and covers; independent of the rest of the page.
     private func loadFeatured() async {
-        async let coversTask: Void = loadCovers(for: FeaturedLists.all.map(\.listId), frame: ExploreCoverMetrics.hero)
+        let featuredIds = FeaturedLists.all.map(\.listId)
+        async let heroCovers: Void = loadCovers(for: featuredIds, frame: ExploreCoverMetrics.hero)
+        async let cityCovers: Void = loadCovers(for: featuredIds, frame: ExploreCoverMetrics.city)
         await loadFeaturedRows()
-        await coversTask
+        await heroCovers
+        await cityCovers
     }
 
     /// Fetches the featured list rows and their owners (no covers), so opening one never waits on photo downloads.
