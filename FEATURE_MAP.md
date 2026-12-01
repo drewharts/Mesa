@@ -340,7 +340,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **ViewModels/services:** loc/ViewModels/PlaceDetailViewModel.swift, DetailPlaceViewModel.swift, SelectedPlaceViewModel.swift (+ ViewModels/SelectedPlace/*), PlaceDetailTabsViewModel.swift, AboutTabViewModel.swift, NotesTabViewModel.swift, PlaceSaversViewModel.swift, PlaceInsightsViewModel.swift, ReservationViewModel.swift, DamnlinesWaitViewModel.swift; services DamnlinesWaitService, PlaceRepository, PlaceInsightsService, PlaceListService, PlaceShareService
 - **Accessibility identifiers:** `place.detail.save` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:188); `place.detail.createPlace` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:180); `place.detail.share` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:233); `place.detail.note` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:341); `place.detail.writeReview` (loc/Views/PlaceDetailViews/PlaceInfoSection.swift:106); `place.detail.reserve` (loc/Views/PlaceDetailViews/PlaceInfoSection.swift:123); `place.detail.call` (loc/Views/PlaceDetailViews/PlaceInfoSection.swift:168)
 - **Backend / Supabase:** `GET /search/place-details`; `GET /places/<place_id>/reservation` (routes/reservations.py); `GET /places/<place_id>/insights` (routes/place_insights.py); `POST /search/refresh-review-images`; RPCs get_place_savers, get_place_total_save_count, get_place_friend_activity, is_place_in_user_lists, get_place_reviews_with_tiktoks, get_place_tiktoks; tables place_notes, favorites, place_list_items, my_places, places.
-- **Known caveats:** The bookmark does a one-tap save into the place's city list (CitySaveBannerViewModel) and shows a "Saved to <City>" banner; if already saved (or a dropped pin) it opens the list picker (PlaceListSelectionViewModel) instead. Dropped pins show "Create Place" instead of bookmark/share. Reserve/Menu/Website/Call appear only when data exists. Share is a Menu (Share Link / Create Story Card) for custom places, so place.detail.share only exists for non-custom places. Hours open via the open-status badge. Sheet resizes between min height and 800 pt.
+- **Known caveats:** The bookmark does a one-tap save into the place's city list (CitySaveBannerViewModel). The bookmark fills, a haptic fires, and the "Added to <City>" banner appears immediately; the place row is written in the background and the banner rolls back if that fails. A tap while the save is in flight is ignored. If already saved (or a dropped pin) it opens the list picker (PlaceListSelectionViewModel) instead. Dropped pins show "Create Place" instead of bookmark/share. Reserve/Menu/Website/Call appear only when data exists. Share is a Menu (Share Link / Create Story Card) for custom places, so place.detail.share only exists for non-custom places. Hours open via the open-status badge. Sheet resizes between min height and 800 pt.
 
 ### Save to list (from place detail)
 - **Purpose:** Choose which list(s) a place belongs to.
@@ -673,12 +673,12 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 
 ### Other users' profiles and follow/unfollow
 - **Purpose:** View another user's profile, lists, favorites, and reviews; follow or unfollow.
-- **How to reach it:** Tap a user from search, feed, place reviews, followers lists, or a notification/deep link (`loc://profile/{id}`); navigation is handled by UserProfileNavigationViewModel.
-- **Main views/files:** loc/Views/ExternalProfileViews/ExternalUserProfileViewWrapper.swift, ExternalUserProfileContentView.swift, ExternalUserProfileListsView.swift, ExternalUserProfileFavoritesReviewsView.swift, ExternalFavoritesListPopupView.swift, ExternalReviewsListPopupView.swift, ExternalUserLightweightListPopupView.swift
+- **How to reach it:** Tap a user from search, feed, place reviews, followers lists, Explore (people row or a list creator), or a notification/deep link (`loc://profile/{id}`); Explore uses ExploreUserProfileDestinationView, other paths use UserProfileNavigationViewModel / UserRow.
+- **Main views/files:** loc/Views/ExternalProfileViews/ExternalUserProfileViewWrapper.swift, ExternalUserProfileContentView.swift, loc/Views/Explore/ExploreUserProfileDestinationView.swift, ExternalUserProfileListsView.swift, ExternalUserProfileFavoritesReviewsView.swift, ExternalFavoritesListPopupView.swift, ExternalReviewsListPopupView.swift, ExternalUserLightweightListPopupView.swift
 - **ViewModels/services:** loc/ViewModels/ExternalUserProfileViewModel.swift, UserProfileNavigationViewModel.swift, ViewModels/ExternalProfile/ExternalListsDataViewModel.swift, ExternalListsLoadingViewModel.swift; loc/Services/SupabaseUserService.swift
-- **Accessibility identifiers:** `profile.external.follow` (loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift:85)
+- **Accessibility identifiers:** `profile.external.follow` (loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift); `profile.external.back` (inline chevron on the avatar row, Explore / tab sheet only); `profile.external.name` (bold name beside the avatar)
 - **Backend / Supabase:** table `following` (insert/delete in followUser/unfollowUser), `users`
-- **Known caveats:** Needs a second account or seeded data to test.
+- **Known caveats:** Needs a second account or seeded data to test. From Explore, the sheet strip is grabber-only and the back chevron sits on the avatar/name row so the name is not repeated. Search, followers, following, and deep links still use the system navigation bar (no title, so the name appears only beside the avatar). Own profile (ProfileContentView) is unchanged.
 
 ### Recommended users
 - **Purpose:** Suggests users to follow, excluding self and already-followed users.
@@ -895,7 +895,9 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `post.create.cancel` | `loc/Views/PlaceReviews/CreatePostView.swift:74` | Create post Cancel | create-post |
 | `post.create.share` | `loc/Views/PlaceReviews/CreatePostView.swift:85` | Create post Share | create-post |
 | `post.create.text` | `loc/Views/PlaceReviews/CreatePostView.swift:355` | Post text editor | create-post |
-| `profile.external.follow` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift:85` | Follow/Following button on other user's profile | external-profile |
+| `profile.external.back` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift` | Inline back chevron on the avatar row (Explore / tab sheet) | external-profile |
+| `profile.external.follow` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift` | Follow/Following button on other user's profile | external-profile |
+| `profile.external.name` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift` | Bold display name beside the avatar | external-profile |
 | `profile.lists.add` | `loc/Views/SharedComponents/ListActionsMenu.swift:43` | "+" Menu next to lists search bar | profile-lists-menu |
 | `search.cancel` | `loc/Views/Search/SearchHeaderView.swift:93` | Search Cancel button | search |
 | `search.field` | `loc/Views/Search/SearchHeaderView.swift:68` | Search text field | search |

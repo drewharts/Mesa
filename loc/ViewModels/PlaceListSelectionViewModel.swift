@@ -586,14 +586,14 @@ class PlaceListSelectionViewModel: ObservableObject {
             updateLocalListCount(listId: listId, delta: +1)
             placeMembership[listId] = true
             pendingAddListIds.insert(listId)
-            // Only confirm once the row is saved; on failure undo the optimistic state and say so.
+            // Confirm immediately; the checkmark is already on. On failure undo and say so.
+            showConfirmation("Saved to \(listName)", type: .added)
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 defer { self.pendingAddListIds.remove(listId) }
                 do {
                     try await self.profile.listsViewModel.addPlaceToLightweightListAndWait(listId: listId, place: place, updatedCount: newCount)
                     PlaceListSelectionViewModel.lastUsedListId = listId
-                    self.showConfirmation("Saved to \(listName)", type: .added)
                 } catch {
                     print("❌ [PlaceListSelectionViewModel] Add to \(listId) failed: \(error)")
                     self.updateLocalListCount(listId: listId, delta: -1)
