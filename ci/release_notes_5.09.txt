@@ -1,3 +1,4 @@
 - You can save someone else's public list to your profile, and it stays in sync with the original.
 - Adding a newly searched place to a list now shows feedback immediately.
 - Opening another person's profile no longer shows their name twice.
+- Sheets open lower, and list headers are tidier: the place count sits under the title and Find a table only appears for lists with reservable places.
