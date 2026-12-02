@@ -31,10 +31,10 @@ final class TabSheetViewModel: ObservableObject {
 
     // MARK: - Detent Changes
 
-    /// Raises the sheet to its large height (the default whenever a tab opens).
-    func presentAtLarge() {
+    /// Opens the sheet at the height its tab starts at: the Explore root at about 60% of the screen, other tabs at large.
+    func present(for tab: AppTab) {
         detentBeforeLowering = nil
-        detent = .large
+        detent = tab == .explore ? .root : .large
     }
 
     /// Lowers the sheet to medium so the map's pins are visible above it, remembering the height to return to.
@@ -57,9 +57,11 @@ final class TabSheetViewModel: ObservableObject {
         detentBeforeLowering = nil
         let projected = detent.height(in: containerHeight) - (translation + (predictedTranslation - translation) * 0.35)
         let medium = TabSheetDetent.medium.height(in: containerHeight)
-        let large = TabSheetDetent.large.height(in: containerHeight)
         if projected < medium * Self.dismissFraction { return true }
-        detent = abs(projected - medium) < abs(projected - large) ? .medium : .large
+        let nearest = TabSheetDetent.allCases.min {
+            abs(projected - $0.height(in: containerHeight)) < abs(projected - $1.height(in: containerHeight))
+        }
+        detent = nearest ?? detent
         return false
     }
 
