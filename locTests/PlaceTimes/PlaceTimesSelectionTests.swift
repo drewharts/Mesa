@@ -11,7 +11,11 @@ import XCTest
 
 final class PlaceTimesSelectionTests: XCTestCase {
     private let calendar = PlaceTimesFixtures.calendar
-    private let date = PlaceTimesFixtures.date
+
+    /// A moment in New York local time.
+    private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+        PlaceTimesFixtures.date(year, month, day, hour, minute)
+    }
 
     // MARK: - Defaults
 
