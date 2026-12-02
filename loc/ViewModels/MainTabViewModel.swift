@@ -163,14 +163,14 @@ final class MainTabViewModel: ObservableObject {
 
     // MARK: - Tab Sheet Behavior
 
-    /// Opens a tab sheet at its large height whenever it is raised from the map or the Profile page.
+    /// Opens a tab sheet at its starting height (Explore about 60% of the screen, Trips large) whenever it is raised from the map or the Profile page.
     private func observeTabSelection() {
         router.$selected
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] tab in
                 guard let self else { return }
-                if tab.isSheet && !self.previousTab.isSheet { self.tabSheet.presentAtLarge() }
+                if tab.isSheet && !self.previousTab.isSheet { self.tabSheet.present(for: tab) }
                 self.previousTab = tab
             }
             .store(in: &cancellables)

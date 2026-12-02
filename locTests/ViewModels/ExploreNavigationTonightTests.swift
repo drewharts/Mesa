@@ -3,7 +3,7 @@
 //  locTests
 //
 //  Tonight swaps into the Explore sheet's own stack. Tonight and any place page on the stack rest the sheet at medium
-//  so the map shows the pin; leaving them (pop, or switching tab) puts the sheet back.
+//  so the map shows the pin; leaving them (pop, or switching tab) puts the sheet back at the Explore root height (about 60% of the screen).
 //
 
 import XCTest
@@ -17,6 +17,7 @@ final class ExploreNavigationTonightTests: XCTestCase {
         let tabSheet = TabSheetViewModel()
         let coordinator = MapDisplayCoordinatorViewModel()
         navigation.bind(mapCoordinator: coordinator, tabSheet: tabSheet)
+        tabSheet.present(for: .explore)
         return (navigation, tabSheet, coordinator)
     }
 
@@ -43,7 +44,7 @@ final class ExploreNavigationTonightTests: XCTestCase {
     /// Opening Tonight lowers the sheet to medium; going back to Explore restores it.
     func testTonightLowersTheSheetAndPopRestoresIt() {
         let (navigation, tabSheet, _) = makeNavigation()
-        XCTAssertEqual(tabSheet.detent, .large)
+        XCTAssertEqual(tabSheet.detent, .root)
 
         navigation.openTonight()
         navigation.syncMapWithPath()
@@ -51,7 +52,7 @@ final class ExploreNavigationTonightTests: XCTestCase {
 
         navigation.pop()
         navigation.syncMapWithPath()
-        XCTAssertEqual(tabSheet.detent, .large)
+        XCTAssertEqual(tabSheet.detent, .root)
     }
 
     /// A place opened from Tonight keeps the sheet at medium; popping to Tonight keeps it, popping to Explore restores it.
@@ -68,7 +69,7 @@ final class ExploreNavigationTonightTests: XCTestCase {
 
         navigation.pop()
         navigation.syncMapWithPath()
-        XCTAssertEqual(tabSheet.detent, .large)
+        XCTAssertEqual(tabSheet.detent, .root)
     }
 
     /// A place opened straight from Explore lowers the sheet too, and popping it restores the height.
@@ -81,7 +82,7 @@ final class ExploreNavigationTonightTests: XCTestCase {
 
         navigation.pop()
         navigation.syncMapWithPath()
-        XCTAssertEqual(tabSheet.detent, .large)
+        XCTAssertEqual(tabSheet.detent, .root)
     }
 
     /// Leaving the Explore tab while a place is open restores the sheet; coming back lowers it again.
@@ -93,7 +94,7 @@ final class ExploreNavigationTonightTests: XCTestCase {
         XCTAssertEqual(tabSheet.detent, .medium)
 
         navigation.setActive(false)
-        XCTAssertEqual(tabSheet.detent, .large)
+        XCTAssertEqual(tabSheet.detent, .root)
 
         navigation.setActive(true)
         XCTAssertEqual(tabSheet.detent, .medium)
