@@ -74,12 +74,30 @@ struct PlacePhotosView: View {
 
     // MARK: - Shimmer Placeholder
 
-    /// Shimmer placeholder matching the current gallery layout.
+    /// Text-free skeleton with the same tile geometry as the loaded gallery, so photos replace it without a layout jump.
+    @ViewBuilder
     private var photoShimmerPlaceholder: some View {
-        ShimmerView()
-            .frame(maxWidth: .infinity)
-            .frame(height: layout == .horizontal ? 200 : 280)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+        if layout == .horizontal {
+            HStack(spacing: ModernPhotoGallery.tileSpacing) {
+                ForEach(0..<3, id: \.self) { _ in
+                    ShimmerView()
+                        .frame(width: ModernPhotoGallery.stripTileWidth, height: ModernPhotoGallery.stripHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: ModernPhotoGallery.tileCornerRadius))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: ModernPhotoGallery.stripHeight)
+            .clipped()
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("place.detail.photos.loading")
+        } else {
+            ShimmerView()
+                .frame(maxWidth: .infinity)
+                .frame(height: 280)
+                .clipShape(RoundedRectangle(cornerRadius: ModernPhotoGallery.tileCornerRadius))
+                .accessibilityHidden(true)
+                .accessibilityIdentifier("place.detail.photos.loading")
+        }
     }
 
     // MARK: - Empty State View

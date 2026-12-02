@@ -191,20 +191,19 @@ struct PlacePostView: View {
 
         case .idle:
             if hasMedia {
-                ProgressView().padding()
+                mediaLoadingView
             }
         }
     }
 
+    /// Text-free skeleton at the loaded 4:5 media size, so photos replace it without a layout jump.
     private var mediaLoadingView: some View {
-        VStack {
-            ProgressView().scaleEffect(1.2)
-            Text("Loading media...")
-                .font(.caption)
-                .foregroundColor(.gray)
-                .padding(.top, 8)
-        }
-        .frame(height: 250)
+        ShimmerView()
+            .frame(width: mediaWidth, height: mediaHeight)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("place.post.mediaLoading")
     }
 
     @ViewBuilder
