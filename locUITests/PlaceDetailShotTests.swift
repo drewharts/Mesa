@@ -54,6 +54,49 @@ final class PlaceDetailShotTests: XCTestCase {
         app.terminate()
     }
 
+    // MARK: - Sheet height survey (temporary)
+
+    func testExploreRoot() throws {
+        let app = launch(scene: "explore")
+        waitForScene(in: app, kind: "explore")
+        sleep(20)
+        waitForImages(in: app)
+        attach("70_explore_root", app: app)
+        app.terminate()
+    }
+
+    func testTonightInExplore() throws {
+        let app = openTonight()
+        sleep(30)
+        waitForImages(in: app)
+        attach("71_tonight", app: app)
+        app.terminate()
+    }
+
+    func testTonightPlace() throws {
+        let app = openTonight()
+        sleep(30)
+        let pick = app.descendants(matching: .any).matching(identifier: "tonight.pick").firstMatch
+        if pick.waitForExistence(timeout: 60) { pick.tap() }
+        let back = app.descendants(matching: .any).matching(identifier: "place.detail.back").firstMatch
+        _ = back.waitForExistence(timeout: 60)
+        sleep(25)
+        waitForImages(in: app)
+        attach("72_tonight_place", app: app)
+        app.terminate()
+    }
+
+    private func openTonight() -> XCUIApplication {
+        let app = launch(scene: "explore")
+        waitForScene(in: app, kind: "explore")
+        sleep(10)
+        let cards = app.descendants(matching: .any).matching(identifier: "explore.shortcut")
+        let tonight = cards.firstMatch
+        _ = tonight.waitForExistence(timeout: 30)
+        tonight.tap()
+        return app
+    }
+
     private func launch(scene: String, largeText: Bool = false) -> XCUIApplication {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
