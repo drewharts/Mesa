@@ -20,10 +20,16 @@ enum PlaceTimesOutcome: Equatable {
     /// The place has no Resy or OpenTable entry; the section stays hidden.
     case unsupported
 
+    /// True for the providers whose times Mesa shows inline: Resy and OpenTable (Tock and the others only get the Reserve button).
+    static func supportsInlineTimes(provider: String?) -> Bool {
+        let key = (provider ?? "").lowercased().filter { $0.isLetter || $0.isNumber }
+        return key == "resy" || key == "opentable"
+    }
+
     /// Interprets a response for the selection at `now`.
     static func make(from response: TableAvailabilityResponse, selection: PlaceTimesSelection,
                      now: Date, calendar: Calendar = .current) -> PlaceTimesOutcome {
-        let known = response.places.filter { ReservationLink.providerDisplayName($0.provider) != nil }
+        let known = response.places.filter { PlaceTimesOutcome.supportsInlineTimes(provider: $0.provider) }
         guard !known.isEmpty else { return .unsupported }
 
         var providers: [PlaceProviderTimes] = []

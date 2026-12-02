@@ -88,8 +88,7 @@ final class PlaceTimesViewModel: ObservableObject {
 
     /// True for the providers whose times Mesa can show inline.
     static func supportsInlineTimes(provider: String?) -> Bool {
-        let key = (provider ?? "").lowercased().filter { $0.isLetter || $0.isNumber }
-        return key == "resy" || key == "opentable"
+        PlaceTimesOutcome.supportsInlineTimes(provider: provider)
     }
 
     // MARK: - Loading
