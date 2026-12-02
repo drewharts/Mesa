@@ -526,6 +526,15 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Backend / Supabase:** `GET /places/<place_id>/reservation` (routes/reservations.py, cached 30 days)
 - **Known caveats:** Only shows when a link exists.
 
+### Place reservation times (inline)
+- **Purpose:** On place detail, a place with a Resy or OpenTable link shows tonight's times for 2 people automatically; a party-size menu (1-8) and a day menu (next 14 days) re-fetch in place; tapping a time opens the provider's booking page (nothing is booked in the app).
+- **How to reach it:** Place detail, About tab, below the Reserve / Menu / Website / Call row
+- **Main views/files:** loc/Views/PlaceDetailViews/PlaceTimesSection.swift (placed by AboutTabContent.swift)
+- **ViewModels/services:** loc/ViewModels/PlaceTimes/PlaceTimesViewModel.swift; loc/Services/PlaceTimes/PlaceTimesService.swift, PlaceTimesStore.swift (5 min cache, 30 s failure memory, in-flight de-dup); loc/Models/PlaceTimes/*
+- **Accessibility identifiers:** `place.times` (section), `place.times.party`, `place.times.date`, `place.times.slot`, `place.times.loading`, `place.times.retry`, `place.times.tomorrow` (loc/Views/PlaceDetailViews/PlaceTimesSection.swift)
+- **Backend / Supabase:** `POST /places/<place_id>/availability` (Mesa-backend branch feature/place-availability, not deployed); needs `GET /places/<place_id>/reservation` to report provider resy/opentable first
+- **Known caveats:** Hidden when the place's reservation provider is not Resy/OpenTable, and for the whole session when the backend answers 404/405/501. Loading is shimmer chips, no text. If all of tonight's times have started it says so and offers See tomorrow.
+
 ### Save to list (save-to sheet) and Saved banner
 - **Purpose:** Add a place to a list or trip; confirmation banner "Added to {City}" with change action.
 - **How to reach it:** Place detail -> Save (place.detail.save) -> ListSelectionSheet (Lists / Trips tabs, New list)

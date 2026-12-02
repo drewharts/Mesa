@@ -33,6 +33,7 @@ struct AboutTabContent: View {
     @State private var showingNoteSheet = false
     @StateObject private var insightsViewModel = PlaceInsightsViewModel()
     @StateObject private var reservationViewModel = ReservationViewModel()
+    @StateObject private var placeTimesViewModel = PlaceTimesViewModel()
     @StateObject private var damnlinesWaitViewModel = DamnlinesWaitViewModel()
     
     var body: some View {
@@ -54,6 +55,8 @@ struct AboutTabContent: View {
                     waitInfo: damnlinesWaitViewModel.info
                 )
             }
+
+            PlaceTimesSection(viewModel: placeTimesViewModel)
 
             PlaceInsightsSection(viewModel: insightsViewModel)
                 .padding(.bottom, 12)
@@ -104,6 +107,10 @@ struct AboutTabContent: View {
         }
         .task(id: viewModel.placeId) {
             await damnlinesWaitViewModel.load(placeId: viewModel.placeId)
+        }
+        .task(id: "\(viewModel.placeId)|\(reservationViewModel.provider(forPlaceId: viewModel.placeId) ?? "")") {
+            await placeTimesViewModel.begin(placeId: viewModel.placeId,
+                                            provider: reservationViewModel.provider(forPlaceId: viewModel.placeId))
         }
         .onReceive(insightsViewModel.$priorityPhotoURLs) { urls in
             viewModel.placePhotosViewModel.priorityPhotoURLs = urls
