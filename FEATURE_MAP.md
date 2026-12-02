@@ -892,6 +892,8 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `place.detail.share` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:233` | Share button (non-custom places) | place-detail |
 | `place.detail.writeReview` | `loc/Views/PlaceDetailViews/AboutTabContent.swift` | Write a Review button (under Videos) | place-detail |
 | `place.detail.photos` | `loc/Views/PlaceDetailViews/ModernPhotoGallery.swift` | Horizontal place-photo row | place-detail |
+| `place.detail.photos.loading` | `loc/Views/PlaceDetailViews/PlacePhotosView.swift` | Text-free shimmer skeleton while place photos load | place-detail |
+| `place.post.mediaLoading` | `loc/Views/PlaceDetailViews/PlacePostView.swift` | Text-free shimmer skeleton while a review post's media loads | place-detail |
 | `post.create.cancel` | `loc/Views/PlaceReviews/CreatePostView.swift:74` | Create post Cancel | create-post |
 | `post.create.share` | `loc/Views/PlaceReviews/CreatePostView.swift:85` | Create post Share | create-post |
 | `post.create.text` | `loc/Views/PlaceReviews/CreatePostView.swift:355` | Post text editor | create-post |
