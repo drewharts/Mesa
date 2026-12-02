@@ -361,13 +361,13 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Known caveats:** Share is disabled until canSubmit; voice needs mic + speech permission. SharePostButtonView (PostReviewButtonView.swift) appears unused.
 
 ### Tonight
-- **Purpose:** "Where should we go?" - 3 instant picks from your and friends' saves (vibe chips, More options), one-tap "Ask the group" live vote, Plan for later, list of your group picks.
-- **How to reach it:** Tab bar -> Explore -> "Tonight" shortcut card; also push notification tap with no pick id (AppSheetType.tonight via NotificationManager.pendingSheet).
-- **Main views/files:** loc/Views/Tonight/TonightSheet.swift, TonightPickCard.swift, TonightVibeChipRow.swift, PlanGroupPickView.swift, GroupPickSheet.swift (+ Invite/Result/Vote/Rank/AddPlace views), PlacePeekSheet.swift
+- **Purpose:** "Where should we go?" - instant picks (TonightRanker.resultCount) from your and friends' saves (vibe chips, More options), one-tap "Ask the group" live vote, Plan for later, list of your group picks.
+- **How to reach it:** Tab bar -> Explore -> "Tonight" shortcut card (the Explore sheet's content swaps to the picks via ExploreDestination.tonight; tapping a pick pushes its place page onto the same stack and lowers the sheet so the map shows the pin; back pops); also push notification tap with no pick id (AppSheetType.tonight via NotificationManager.pendingSheet).
+- **Main views/files:** loc/Views/Explore/ExploreTonightDestinationView.swift (Explore host), loc/Views/Tonight/TonightPicksView.swift (shared picks content), TonightSheet.swift (notification-opened sheet), TonightPickCard.swift, TonightVibeChipRow.swift, PlanGroupPickView.swift, GroupPickSheet.swift (+ Invite/Result/Vote/Rank/AddPlace views), PlacePeekSheet.swift
 - **ViewModels/services:** loc/ViewModels/Tonight/TonightViewModel.swift, GroupPickViewModel.swift; loc/Services/Tonight/TonightService.swift, GroupPickService
-- **Accessibility identifiers:** `tonight.planLater` (loc/Views/Tonight/TonightSheet.swift:189); `tonight.askGroup` (loc/Views/Tonight/TonightSheet.swift:212)
+- **Accessibility identifiers:** `tonight.pick` (loc/Views/Tonight/TonightPickCard.swift:55); `tonight.planLater` (loc/Views/Tonight/TonightPicksView.swift:150); `tonight.askGroup` (loc/Views/Tonight/TonightPicksView.swift:173)
 - **Backend / Supabase:** RPCs get_tonight_candidates, create_group_pick, get_group_pick, vote_group_pick, rank_group_pick, create_planned_group_pick, get_planned_group_pick; tables following, users, place_lists
-- **Known caveats:** Needs location and friends' saves for good results (empty/"opening later" states otherwise). Explore shortcut presents it through ExploreShortcutSheetView, MainView.tonightSheet is the notification path. Group pick links open via DeepLinkManager.pendingGroupPick.
+- **Known caveats:** Needs location and friends' saves for good results (empty/"opening later" states otherwise). Explore pushes it onto its own stack (no second sheet); MainView.tonightSheet (TonightSheet) is still a system sheet for the notification path. "Plan for later" and group picks still open as sheets. Group pick links open via DeepLinkManager.pendingGroupPick.
 
 ### Fresh finds
 - **Purpose:** Swipeable card stack of recently imported (TikTok/Instagram) places; heart saves a favorite, X skips, info peeks.
@@ -907,8 +907,9 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `settings.menu` | `loc/Views/MyProfileViews/AccountMenuView.swift:103` | Gear icon menu trigger | account-menu |
 | `settings.signOut` | `loc/Views/MyProfileViews/AccountMenuView.swift:85` | Log Out menu item | account-menu |
 | `tab.map` | `loc/Views/SharedComponents/AppTabBar.swift:38` | Map tab button (id built as tab.<lowercased title>; also tab.explore, tab.trips, tab.profile) | tab-bar |
-| `tonight.askGroup` | `loc/Views/Tonight/TonightSheet.swift:212` | Ask the group button | tonight |
-| `tonight.planLater` | `loc/Views/Tonight/TonightSheet.swift:189` | Plan for later button | tonight |
+| `tonight.askGroup` | `loc/Views/Tonight/TonightPicksView.swift:173` | Ask the group button | tonight |
+| `tonight.pick` | `loc/Views/Tonight/TonightPickCard.swift:55` | A Tonight pick card | tonight |
+| `tonight.planLater` | `loc/Views/Tonight/TonightPicksView.swift:150` | Plan for later button | tonight |
 | `trip.close` | `loc/Views/Trips/TripsListView.swift:64` | Close button (only when list presented modally) | trips-list |
 | `trip.create.cancel` | `loc/Views/Trips/CreateTripView.swift:48` | Cancel on name step of wizard | create-trip |
 | `trip.create.name` | `loc/Views/Trips/TripNameStepView.swift:38` | Trip name text field | create-trip |

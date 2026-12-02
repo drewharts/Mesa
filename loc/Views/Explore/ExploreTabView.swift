@@ -121,9 +121,9 @@ struct ExploreTabView: View {
 
     private var shortcutsRow: some View {
         HStack(spacing: 12) {
-            ExploreShortcutCard(icon: "sparkles", title: "Tonight", subtitle: "3 instant picks", tint: .mesaAccent) {
+            ExploreShortcutCard(icon: "sparkles", title: "Tonight", subtitle: "\(TonightRanker.resultCount) instant picks", tint: .mesaAccent) {
                 Analytics.track(.navTapped, ["item": "tonight", "from": "explore"])
-                activeShortcut = .tonight
+                navigation.openTonight()
             }
             ExploreShortcutCard(icon: "rectangle.stack.fill", title: "Fresh finds", subtitle: "Swipe new places", tint: .orange) {
                 Analytics.track(.navTapped, ["item": "fresh_finds", "from": "explore"])
