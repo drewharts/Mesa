@@ -21,7 +21,8 @@ final class PlaceTimesOutcomeTests: XCTestCase {
 
     func testResyTimesBecomeAProviderRowWithItsBookingLink() {
         guard case .times(let rows) = outcome([PlaceTimesFixtures.entry("resy", ["19:30", "21:00"])]) else {
-            return XCTFail("expected times")
+            XCTFail("expected times")
+            return
         }
         XCTAssertEqual(rows.count, 1)
         XCTAssertEqual(rows[0].displayName, "Resy")
@@ -33,7 +34,8 @@ final class PlaceTimesOutcomeTests: XCTestCase {
     func testBothProvidersKeepResponseOrder() {
         guard case .times(let rows) = outcome([PlaceTimesFixtures.entry("resy", ["20:00"]),
                                                PlaceTimesFixtures.entry("opentable", ["20:15"])]) else {
-            return XCTFail("expected times")
+            XCTFail("expected times")
+            return
         }
         XCTAssertEqual(rows.map(\.displayName), ["Resy", "OpenTable"])
     }
@@ -46,7 +48,8 @@ final class PlaceTimesOutcomeTests: XCTestCase {
     func testTheSameTimesOnTomorrowAreStillShown() {
         let late = PlaceTimesFixtures.date(2026, 12, 2, 22, 45)
         guard case .times(let rows) = outcome([PlaceTimesFixtures.entry("resy", ["19:00"])], now: late, nextDay: true) else {
-            return XCTFail("expected times")
+            XCTFail("expected times")
+            return
         }
         XCTAssertEqual(rows[0].slots.count, 1)
     }
@@ -64,7 +67,8 @@ final class PlaceTimesOutcomeTests: XCTestCase {
     func testOneProviderFailingDoesNotHideTheOthersTimes() {
         guard case .times(let rows) = outcome([PlaceTimesFixtures.entry("resy", [], status: .error),
                                                PlaceTimesFixtures.entry("opentable", ["20:00"])]) else {
-            return XCTFail("expected times")
+            XCTFail("expected times")
+            return
         }
         XCTAssertEqual(rows.map(\.displayName), ["OpenTable"])
     }

@@ -35,7 +35,10 @@ final class PlaceTimesViewModelTests: XCTestCase {
         let fetcher = FakePlaceTimesFetcher([.success(PlaceTimesFixtures.response([PlaceTimesFixtures.entry("resy", ["19:30", "21:00"])]))])
         let viewModel = makeViewModel(fetcher)
         await viewModel.begin(placeId: "p1", provider: "resy")
-        guard case .times(let rows) = viewModel.phase else { return XCTFail("expected times, got \(viewModel.phase)") }
+        guard case .times(let rows) = viewModel.phase else {
+            XCTFail("expected times, got \(viewModel.phase)")
+            return
+        }
         XCTAssertEqual(rows[0].slots.map(\.time), ["19:30", "21:00"])
         let calls = await fetcher.calls
         XCTAssertEqual(calls.count, 1)
@@ -49,7 +52,10 @@ final class PlaceTimesViewModelTests: XCTestCase {
         let fetcher = FakePlaceTimesFetcher([.success(PlaceTimesFixtures.response([PlaceTimesFixtures.entry("opentable", ["20:00"])]))])
         let viewModel = makeViewModel(fetcher)
         await viewModel.begin(placeId: "p1", provider: "OpenTable")
-        guard case .times(let rows) = viewModel.phase else { return XCTFail("expected times") }
+        guard case .times(let rows) = viewModel.phase else {
+            XCTFail("expected times")
+            return
+        }
         XCTAssertEqual(rows[0].displayName, "OpenTable")
     }
 
@@ -90,7 +96,10 @@ final class PlaceTimesViewModelTests: XCTestCase {
         XCTAssertTrue(viewModel.offersTomorrow)
         viewModel.showTomorrow()
         await viewModel.loadTask?.value
-        guard case .times = viewModel.phase else { return XCTFail("expected tomorrow's times, got \(viewModel.phase)") }
+        guard case .times = viewModel.phase else {
+            XCTFail("expected tomorrow's times, got \(viewModel.phase)")
+            return
+        }
         XCTAssertEqual(viewModel.selectedDayLabel, "Tomorrow")
         XCTAssertFalse(viewModel.offersTomorrow)
     }
@@ -118,7 +127,10 @@ final class PlaceTimesViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.phase, .failed)
         viewModel.retry()
         await viewModel.loadTask?.value
-        guard case .times = viewModel.phase else { return XCTFail("expected times after retry, got \(viewModel.phase)") }
+        guard case .times = viewModel.phase else {
+            XCTFail("expected times after retry, got \(viewModel.phase)")
+            return
+        }
     }
 
     func testBackendWithoutTheEndpointHidesTheSection() async {
@@ -153,7 +165,10 @@ final class PlaceTimesViewModelTests: XCTestCase {
         viewModel.setPartySize(3)
         await started.value
         await viewModel.loadTask?.value
-        guard case .times(let rows) = viewModel.phase else { return XCTFail("expected times, got \(viewModel.phase)") }
+        guard case .times(let rows) = viewModel.phase else {
+            XCTFail("expected times, got \(viewModel.phase)")
+            return
+        }
         XCTAssertEqual(rows[0].slots.map(\.time), ["20:00"])
         XCTAssertEqual(viewModel.selection.partySize, 3)
         let calls = await fetcher.calls
