@@ -2,8 +2,8 @@
 //  ExploreNavigationTonightTests.swift
 //  locTests
 //
-//  Tonight swaps into the Explore sheet's own stack; a place opened from it lowers the sheet so the map shows
-//  the pin, and leaving the place (pop, or switching tab) puts the sheet back.
+//  Tonight swaps into the Explore sheet's own stack. Tonight and any place page on the stack rest the sheet at medium
+//  so the map shows the pin; leaving them (pop, or switching tab) puts the sheet back.
 //
 
 import XCTest
@@ -29,22 +29,51 @@ final class ExploreNavigationTonightTests: XCTestCase {
         XCTAssertEqual(navigation.path, [.tonight])
     }
 
-    /// Only a place sitting directly on top of Tonight counts as "opened from Tonight".
-    func testPlaceOpenedFromTonightIsDetectedOnlyDirectlyAboveTonight() {
-        XCTAssertTrue(ExploreNavigationViewModel.isPlaceOpenedFromTonight([.tonight, .place("a")]))
-        XCTAssertTrue(ExploreNavigationViewModel.isPlaceOpenedFromTonight([.city(city), .tonight, .place("a")]))
-        XCTAssertFalse(ExploreNavigationViewModel.isPlaceOpenedFromTonight([]))
-        XCTAssertFalse(ExploreNavigationViewModel.isPlaceOpenedFromTonight([.tonight]))
-        XCTAssertFalse(ExploreNavigationViewModel.isPlaceOpenedFromTonight([.place("a")]))
-        XCTAssertFalse(ExploreNavigationViewModel.isPlaceOpenedFromTonight([.tonight, .place("a"), .place("b")]))
+    /// Tonight or a place page on top of a path with no list counts; a list anywhere on the path leaves the height to its pins.
+    func testNeedsLoweredSheetOnlyForTonightOrPlaceWithoutAList() {
+        XCTAssertTrue(ExploreNavigationViewModel.needsLoweredSheet([.tonight]))
+        XCTAssertTrue(ExploreNavigationViewModel.needsLoweredSheet([.tonight, .place("a")]))
+        XCTAssertTrue(ExploreNavigationViewModel.needsLoweredSheet([.city(city), .tonight, .place("a")]))
+        XCTAssertTrue(ExploreNavigationViewModel.needsLoweredSheet([.place("a")]))
+        XCTAssertFalse(ExploreNavigationViewModel.needsLoweredSheet([]))
+        XCTAssertFalse(ExploreNavigationViewModel.needsLoweredSheet([.city(city)]))
+        XCTAssertFalse(ExploreNavigationViewModel.needsLoweredSheet([.list(list, startFindTable: false), .place("a")]))
     }
 
-    /// A place opened from Tonight lowers the sheet to medium; popping back to Tonight restores it.
-    func testPlaceFromTonightLowersTheSheetAndPopRestoresIt() {
+    /// Opening Tonight lowers the sheet to medium; going back to Explore restores it.
+    func testTonightLowersTheSheetAndPopRestoresIt() {
         let (navigation, tabSheet, _) = makeNavigation()
+        XCTAssertEqual(tabSheet.detent, .large)
+
         navigation.openTonight()
         navigation.syncMapWithPath()
+        XCTAssertEqual(tabSheet.detent, .medium)
+
+        navigation.pop()
+        navigation.syncMapWithPath()
         XCTAssertEqual(tabSheet.detent, .large)
+    }
+
+    /// A place opened from Tonight keeps the sheet at medium; popping to Tonight keeps it, popping to Explore restores it.
+    func testPlaceFromTonightStaysLowerUntilBackAtExplore() {
+        let (navigation, tabSheet, _) = makeNavigation()
+        navigation.openTonight()
+        navigation.openPlace("place-1")
+        navigation.syncMapWithPath()
+        XCTAssertEqual(tabSheet.detent, .medium)
+
+        navigation.pop()
+        navigation.syncMapWithPath()
+        XCTAssertEqual(tabSheet.detent, .medium)
+
+        navigation.pop()
+        navigation.syncMapWithPath()
+        XCTAssertEqual(tabSheet.detent, .large)
+    }
+
+    /// A place opened straight from Explore lowers the sheet too, and popping it restores the height.
+    func testPlaceFromExploreLowersTheSheetAndPopRestoresIt() {
+        let (navigation, tabSheet, _) = makeNavigation()
 
         navigation.openPlace("place-1")
         navigation.syncMapWithPath()
@@ -55,7 +84,7 @@ final class ExploreNavigationTonightTests: XCTestCase {
         XCTAssertEqual(tabSheet.detent, .large)
     }
 
-    /// Leaving the Explore tab while a Tonight place is open restores the sheet; coming back lowers it again.
+    /// Leaving the Explore tab while a place is open restores the sheet; coming back lowers it again.
     func testSwitchingTabsRestoresAndReturningLowersAgain() {
         let (navigation, tabSheet, _) = makeNavigation()
         navigation.openTonight()
@@ -70,14 +99,26 @@ final class ExploreNavigationTonightTests: XCTestCase {
         XCTAssertEqual(tabSheet.detent, .medium)
     }
 
-    /// A place opened from anywhere else does not touch the sheet height.
-    func testPlaceNotFromTonightLeavesTheSheetAlone() {
+    /// A user who dragged the sheet up while on a place keeps that height when the place is popped.
+    func testUserDraggedHeightSurvivesPop() {
         let (navigation, tabSheet, _) = makeNavigation()
-
         navigation.openPlace("place-1")
         navigation.syncMapWithPath()
+        XCTAssertEqual(tabSheet.detent, .medium)
 
+        _ = tabSheet.settle(afterDragTranslation: -400, predictedTranslation: -400, containerHeight: 800)
         XCTAssertEqual(tabSheet.detent, .large)
+
+        navigation.pop()
+        navigation.syncMapWithPath()
+        XCTAssertEqual(tabSheet.detent, .large)
+    }
+
+    private var list: ExploreList {
+        ExploreList(
+            id: "list-1", name: "List", city: nil, imageURL: nil, ownerId: "owner", placeCount: 3,
+            createdAt: nil, updatedAt: nil, latitude: nil, longitude: nil
+        )
     }
 
     private var city: ExploreCity {
