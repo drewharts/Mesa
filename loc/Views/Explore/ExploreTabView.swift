@@ -121,7 +121,7 @@ struct ExploreTabView: View {
 
     private var shortcutsRow: some View {
         HStack(spacing: 12) {
-            ExploreShortcutCard(icon: "sparkles", title: "Tonight", subtitle: "\(TonightRanker.resultCount) instant picks", tint: .mesaAccent) {
+            ExploreShortcutCard(icon: "sparkles", title: "Tonight", subtitle: "Instant picks for right now", tint: .mesaAccent) {
                 Analytics.track(.navTapped, ["item": "tonight", "from": "explore"])
                 navigation.openTonight()
             }

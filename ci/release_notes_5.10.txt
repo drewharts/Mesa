@@ -1,0 +1,3 @@
+- Tonight now opens inside the Explore sheet instead of a second sheet, and shows up to 5 picks.
+- Tapping a Tonight pick opens its place page in the same sheet, with the map above it.
+- Place photos show a clean loading skeleton instead of loading text.

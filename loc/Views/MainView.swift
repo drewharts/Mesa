@@ -547,7 +547,7 @@ struct MainView: View {
             .presentationBackgroundInteraction(.enabled(upThrough: .large))
     }
 
-    /// Tonight sheet: 3 instant picks from the user's and friends' saves.
+    /// Tonight sheet: instant picks from the user's and friends' saves.
     private var tonightSheet: some View {
         TonightSheet(userSession: userSession, locationManager: locationManager, onOpenPlace: openPlaceFromSheet)
             .environmentObject(selectedPlaceVM)
