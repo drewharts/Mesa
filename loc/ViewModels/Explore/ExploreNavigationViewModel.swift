@@ -3,7 +3,8 @@
 //  loc
 //
 //  Owns the Explore sheet's navigation path and keeps the map in step with it: while a list is on the path
-//  the map shows that list's pins (the sheet lowers to medium); popping back to Explore clears them.
+//  the map shows that list's pins; the sheet rests at medium whenever a list, Tonight or a place page is on top, and
+//  popping back to Explore clears the pins and puts the sheet back.
 //
 
 import Foundation
@@ -23,8 +24,8 @@ final class ExploreNavigationViewModel: ObservableObject {
     private let presentationService = PresentationService.shared
     private var pinnedListId: String?
     private var isActive = true
-    /// True while the sheet is lowered because a place opened from Tonight is on top.
-    private var loweredForTonightPlace = false
+    /// True while the sheet is lowered because Tonight or a place page (with no list pinning the map) is on top.
+    private var loweredForPage = false
 
     /// The list closest to the top of the path, if any.
     private var activeList: ExploreList? {
@@ -93,7 +94,7 @@ final class ExploreNavigationViewModel: ObservableObject {
 
     /// Pins or unpins the map's list filter so it matches the list on top of the path (call whenever the path changes).
     func syncMapWithPath() {
-        syncSheetHeightWithTonightPlace()
+        syncSheetHeightWithPage()
         let list = isActive ? activeList : nil
         guard list?.id != pinnedListId else { return }
         if let pinnedListId { listSheetViewModel.cancelFindTableRequest(for: pinnedListId) }
@@ -106,17 +107,22 @@ final class ExploreNavigationViewModel: ObservableObject {
         }
     }
 
-    /// True when a place page sits directly on top of Tonight; the sheet lowers so the map shows that place's pin.
-    static func isPlaceOpenedFromTonight(_ path: [ExploreDestination]) -> Bool {
-        guard path.count >= 2, case .place = path[path.count - 1], case .tonight = path[path.count - 2] else { return false }
-        return true
+    /// True when Tonight or a place page is on top of a path that has no list: the sheet rests at medium so the map shows
+    /// the place's pin. A list on the path already lowers the sheet through its pins, so it is left to them.
+    static func needsLoweredSheet(_ path: [ExploreDestination]) -> Bool {
+        let hasList = path.contains { if case .list = $0 { return true } else { return false } }
+        guard !hasList, let top = path.last else { return false }
+        switch top {
+        case .tonight, .place: return true
+        case .city, .list, .user: return false
+        }
     }
 
-    /// Lowers the sheet while a place opened from Tonight is showing and restores its height once it is popped.
-    private func syncSheetHeightWithTonightPlace() {
-        let lowered = isActive && Self.isPlaceOpenedFromTonight(path)
-        guard lowered != loweredForTonightPlace else { return }
-        loweredForTonightPlace = lowered
+    /// Lowers the sheet while Tonight or a place page is on top and restores its height once they are gone.
+    private func syncSheetHeightWithPage() {
+        let lowered = isActive && Self.needsLoweredSheet(path)
+        guard lowered != loweredForPage else { return }
+        loweredForPage = lowered
         if lowered { tabSheet?.lowerToMedium() } else { tabSheet?.restoreFromLowered() }
     }
 
