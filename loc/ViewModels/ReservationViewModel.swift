@@ -15,6 +15,11 @@ final class ReservationViewModel: ObservableObject {
     private static var cache: [String: ReservationLink?] = [:]
     private var loadedPlaceId: String?
 
+    /// The loaded link's provider key, only when the link belongs to `placeId` (never a previous place's link).
+    func provider(forPlaceId placeId: String) -> String? {
+        loadedPlaceId == placeId ? link?.provider : nil
+    }
+
     /// Loads the reservation link for a place if it is reservable; hides the button on any failure.
     func load(placeId: String, place: DetailPlace?) async {
         guard !placeId.isEmpty, placeId != loadedPlaceId else { return }
