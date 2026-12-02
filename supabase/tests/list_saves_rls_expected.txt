@@ -1,0 +1,21 @@
+ALICE-ID
+1 alice saves bob public list (default user_id): OK
+2 alice saves it again (dup): BLOCKED (23505 duplicate key value violates unique constraint "list_saves_pkey")
+3 alice saves bob PRIVATE list: BLOCKED (42501 new row violates row-level security policy for table "list_saves")
+4 alice saves her OWN list: BLOCKED (42501 new row violates row-level security policy for table "list_saves")
+5 alice inserts row as bob: BLOCKED (42501 new row violates row-level security policy for table "list_saves")
+6 alice saves nonexistent list: BLOCKED (42501 new row violates row-level security policy for table "list_saves")
+7 alice updates her row: BLOCKED (42501 permission denied for table list_saves)
+alice sees rows: 1
+alice sees rows after bob saved: 1
+8 alice deletes bob's save: OK
+  bob save still exists: 1
+9 alice unsaves her save: OK
+alice rows after unsave: 0
+10 anon reads list_saves: BLOCKED (42501 permission denied for table list_saves)
+11 anon inserts: BLOCKED (42501 permission denied for table list_saves)
+12 saves after list deleted: 0
+13 purchased fn (not bought): false
+14 purchased fn (bought): true
+15 alice saves bought public list: OK
+16 anon calls purchased fn: BLOCKED (42501 permission denied for function mesa_has_purchased_list)

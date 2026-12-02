@@ -36,6 +36,9 @@ enum A11yID {
         static let addList = "profile.lists.add"
         static let listRow = "profile.lists.row"
         static let name = "profile.name"
+        static let externalBack = "profile.external.back"
+        static let externalName = "profile.external.name"
+        static let externalFollow = "profile.external.follow"
     }
 
     enum Import {

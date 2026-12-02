@@ -33,8 +33,7 @@ struct ExploreDestinationView: View {
             ExplorePlaceDestinationView(placeId: placeId, onHeader: onHeader, onBack: onBack)
                 .id(placeId)
         case .user(let profile):
-            ExternalUserProfileViewWrapper(user: profile)
-                .onAppear { onHeader(TabSheetHeader(id: "user-\(profile.id)", title: profile.fullName, creator: nil, detail: nil, onBack: onBack, onShare: nil)) }
+            ExploreUserProfileDestinationView(profile: profile, onHeader: onHeader, onBack: onBack)
         }
     }
 }

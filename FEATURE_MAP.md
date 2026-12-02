@@ -76,6 +76,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - [Save to list (save-to sheet) and Saved banner](#save-to-list-save-to-sheet-and-saved-banner)
 - [Saved library (on-device grouping)](#saved-library-on-device-grouping)
 - [Paid lists, purchase, creator earnings](#paid-lists-purchase-creator-earnings)
+- [Save someone else's list (Saved lists)](#save-someone-elses-list-saved-lists)
 - [List reorder](#list-reorder)
 - [Trips list](#trips-list)
 - [Create trip wizard](#create-trip-wizard)
@@ -339,7 +340,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **ViewModels/services:** loc/ViewModels/PlaceDetailViewModel.swift, DetailPlaceViewModel.swift, SelectedPlaceViewModel.swift (+ ViewModels/SelectedPlace/*), PlaceDetailTabsViewModel.swift, AboutTabViewModel.swift, NotesTabViewModel.swift, PlaceSaversViewModel.swift, PlaceInsightsViewModel.swift, ReservationViewModel.swift, DamnlinesWaitViewModel.swift; services DamnlinesWaitService, PlaceRepository, PlaceInsightsService, PlaceListService, PlaceShareService
 - **Accessibility identifiers:** `place.detail.save` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:188); `place.detail.createPlace` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:180); `place.detail.share` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:233); `place.detail.note` (loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:341); `place.detail.writeReview` (loc/Views/PlaceDetailViews/PlaceInfoSection.swift:106); `place.detail.reserve` (loc/Views/PlaceDetailViews/PlaceInfoSection.swift:123); `place.detail.call` (loc/Views/PlaceDetailViews/PlaceInfoSection.swift:168)
 - **Backend / Supabase:** `GET /search/place-details`; `GET /places/<place_id>/reservation` (routes/reservations.py); `GET /places/<place_id>/insights` (routes/place_insights.py); `POST /search/refresh-review-images`; RPCs get_place_savers, get_place_total_save_count, get_place_friend_activity, is_place_in_user_lists, get_place_reviews_with_tiktoks, get_place_tiktoks; tables place_notes, favorites, place_list_items, my_places, places.
-- **Known caveats:** The bookmark does a one-tap save into the place's city list (CitySaveBannerViewModel) and shows a "Saved to <City>" banner; if already saved (or a dropped pin) it opens the list picker (PlaceListSelectionViewModel) instead. Dropped pins show "Create Place" instead of bookmark/share. Reserve/Menu/Website/Call appear only when data exists. Share is a Menu (Share Link / Create Story Card) for custom places, so place.detail.share only exists for non-custom places. Hours open via the open-status badge. Sheet resizes between min height and 800 pt.
+- **Known caveats:** The bookmark does a one-tap save into the place's city list (CitySaveBannerViewModel). The bookmark fills, a haptic fires, and the "Added to <City>" banner appears immediately; the place row is written in the background and the banner rolls back if that fails. A tap while the save is in flight is ignored. If already saved (or a dropped pin) it opens the list picker (PlaceListSelectionViewModel) instead. Dropped pins show "Create Place" instead of bookmark/share. Reserve/Menu/Website/Call appear only when data exists. Share is a Menu (Share Link / Create Story Card) for custom places, so place.detail.share only exists for non-custom places. Hours open via the open-status badge. Sheet resizes between min height and 800 pt.
 
 ### Save to list (from place detail)
 - **Purpose:** Choose which list(s) a place belongs to.
@@ -543,6 +544,15 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Backend / Supabase:** none (read-only)
 - **Known caveats:** Builder is unit tested; UI wiring unclear.
 
+### Save someone else's list (Saved lists)
+- **Purpose:** One tap saves another creator's public list (e.g. the featured "Hardest Tables in NYC") to the user's profile. It is a bookmark to the live original, never a copy; unsave removes it.
+- **How to reach it:** Explore -> any list (featured card, Popular, city grid) -> bookmark next to Share in the sheet header. Profile -> Lists: saved lists sit after the user's own and shared lists with "Saved from <first name>"; long-press -> Remove from Saved; open it -> filled bookmark (or ... -> Remove from Saved) unsaves.
+- **Main views/files:** loc/Views/SharedComponents/TabSheetHeaderContent.swift (bookmark), loc/Models/TabSheetHeader.swift (`SaveToggle`), loc/Views/Explore/ExploreListDetailView.swift, loc/Views/MyProfileViews/LightweightListPopupView.swift (saved mode: no Add Place / collaborators / edit / delete / swipe-remove), loc/Views/SharedComponents/ListCardGrid.swift, loc/Views/ReusableViews/ProfileListCard.swift, loc/Views/MyProfileViews/LightweightProfileListSection.swift, loc/Views/Collaboration/SharedByIndicator.swift (`prefix`)
+- **ViewModels/services:** loc/ViewModels/SavedLists/SavedListsStore.swift (shared, optimistic, rollback), loc/Services/SavedLists/ListSaveServicing.swift + SupabaseListSaveService.swift, ExploreListDetailViewModel (`isSaved`, `canSave`, `toggleSave`), ListsLoadingViewModel / ListsDataViewModel.mergeSavedLists / ProfileListsViewModel (merge + `unsaveList`); model flags `LightweightPlaceList.is_saved` / `owner_id` (+ `LightweightPlaceList+Saved.swift`)
+- **Accessibility identifiers:** `list.save` (TabSheetHeaderContent bookmark; also the filled bookmark in LightweightListPopupView), `list.menu.unsave` (LightweightListPopupView), `profile.lists.unsave` (ListCardGrid context menu), `profile.lists.savedFrom` (ProfileListCard / LightweightProfileListSection)
+- **Backend / Supabase:** table `list_saves` (supabase/migrations/20261130120000_list_saves.sql; RLS own rows, insert only for visible public (or purchased) lists that are not your own); lists and creators read via ExploreListsService (`place_lists` RLS).
+- **Known caveats:** The bookmark is hidden on your own lists and until a `list_saves` fetch succeeds (so before the migration is applied, or offline, nothing shows). Saving grants no access: a list that goes private drops out of the saved section. Paid lists are not live in production (no price_tier / list_purchases); a saved list opens through the same ungated list RPC Explore already uses, so wire the paid gate into both when paid lists ship. Saved lists are not in the instant list search cache.
+
 ### Paid lists, purchase, creator earnings
 - **Purpose:** Sell lists via StoreKit price tiers; buyers unlock; creators view earnings.
 - **How to reach it:** Setting price: List settings sheet. Purchase/earnings UI: see caveats.
@@ -663,12 +673,12 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 
 ### Other users' profiles and follow/unfollow
 - **Purpose:** View another user's profile, lists, favorites, and reviews; follow or unfollow.
-- **How to reach it:** Tap a user from search, feed, place reviews, followers lists, or a notification/deep link (`loc://profile/{id}`); navigation is handled by UserProfileNavigationViewModel.
-- **Main views/files:** loc/Views/ExternalProfileViews/ExternalUserProfileViewWrapper.swift, ExternalUserProfileContentView.swift, ExternalUserProfileListsView.swift, ExternalUserProfileFavoritesReviewsView.swift, ExternalFavoritesListPopupView.swift, ExternalReviewsListPopupView.swift, ExternalUserLightweightListPopupView.swift
+- **How to reach it:** Tap a user from search, feed, place reviews, followers lists, Explore (people row or a list creator), or a notification/deep link (`loc://profile/{id}`); Explore uses ExploreUserProfileDestinationView, other paths use UserProfileNavigationViewModel / UserRow.
+- **Main views/files:** loc/Views/ExternalProfileViews/ExternalUserProfileViewWrapper.swift, ExternalUserProfileContentView.swift, loc/Views/Explore/ExploreUserProfileDestinationView.swift, ExternalUserProfileListsView.swift, ExternalUserProfileFavoritesReviewsView.swift, ExternalFavoritesListPopupView.swift, ExternalReviewsListPopupView.swift, ExternalUserLightweightListPopupView.swift
 - **ViewModels/services:** loc/ViewModels/ExternalUserProfileViewModel.swift, UserProfileNavigationViewModel.swift, ViewModels/ExternalProfile/ExternalListsDataViewModel.swift, ExternalListsLoadingViewModel.swift; loc/Services/SupabaseUserService.swift
-- **Accessibility identifiers:** `profile.external.follow` (loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift:85)
+- **Accessibility identifiers:** `profile.external.follow` (loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift); `profile.external.back` (inline chevron on the avatar row, Explore / tab sheet only); `profile.external.name` (bold name beside the avatar)
 - **Backend / Supabase:** table `following` (insert/delete in followUser/unfollowUser), `users`
-- **Known caveats:** Needs a second account or seeded data to test.
+- **Known caveats:** Needs a second account or seeded data to test. From Explore, the sheet strip is grabber-only and the back chevron sits on the avatar/name row so the name is not repeated. Search, followers, following, and deep links still use the system navigation bar (no title, so the name appears only beside the avatar). Own profile (ProfileContentView) is unchanged.
 
 ### Recommended users
 - **Purpose:** Suggests users to follow, excluding self and already-followed users.
@@ -846,6 +856,10 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `list.menu.addCollaborator` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:304` | Menu: Add Collaborator | list-menu |
 | `list.menu.addPlace` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:297` | Menu: Add Place | list-menu |
 | `list.menu.delete` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:344` | Menu: Delete List | list-menu |
+| `list.menu.unsave` | `loc/Views/MyProfileViews/LightweightListPopupView.swift` | Menu: Remove from Saved (saved lists only) | saved-lists |
+| `list.save` | `loc/Views/SharedComponents/TabSheetHeaderContent.swift`, `loc/Views/MyProfileViews/LightweightListPopupView.swift` | Save / Saved bookmark for someone else's list | saved-lists |
+| `profile.lists.unsave` | `loc/Views/SharedComponents/ListCardGrid.swift` | List tile context menu: Remove from Saved | saved-lists |
+| `profile.lists.savedFrom` | `loc/Views/ReusableViews/ProfileListCard.swift`, `loc/Views/MyProfileViews/LightweightProfileListSection.swift` | "Saved from <name>" line on a saved list tile | saved-lists |
 | `list.menu.edit` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:330` | Menu: Edit List | list-menu |
 | `list.menu.settings` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:337` | Menu: List Settings | list-menu |
 | `list.menu.shareLink` | `loc/Views/MyProfileViews/LightweightListPopupView.swift:313` | Menu: Share Link | list-menu |
@@ -881,7 +895,9 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `post.create.cancel` | `loc/Views/PlaceReviews/CreatePostView.swift:74` | Create post Cancel | create-post |
 | `post.create.share` | `loc/Views/PlaceReviews/CreatePostView.swift:85` | Create post Share | create-post |
 | `post.create.text` | `loc/Views/PlaceReviews/CreatePostView.swift:355` | Post text editor | create-post |
-| `profile.external.follow` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift:85` | Follow/Following button on other user's profile | external-profile |
+| `profile.external.back` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift` | Inline back chevron on the avatar row (Explore / tab sheet) | external-profile |
+| `profile.external.follow` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift` | Follow/Following button on other user's profile | external-profile |
+| `profile.external.name` | `loc/Views/ExternalProfileViews/ExternalUserProfileContentView.swift` | Bold display name beside the avatar | external-profile |
 | `profile.lists.add` | `loc/Views/SharedComponents/ListActionsMenu.swift:43` | "+" Menu next to lists search bar | profile-lists-menu |
 | `search.cancel` | `loc/Views/Search/SearchHeaderView.swift:93` | Search Cancel button | search |
 | `search.field` | `loc/Views/Search/SearchHeaderView.swift:68` | Search text field | search |

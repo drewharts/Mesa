@@ -60,11 +60,13 @@ final class CitySaveViewModel: ObservableObject {
         self.placeListService = placeListService
     }
 
-    /// Saves places to their city lists and reports where they went. Placeholder-id places are skipped.
+    /// Saves places to their city lists and reports where they went.
+    /// Placeholder-id search results are resolved first so a just-opened place can still be saved.
     func save(_ places: [DetailPlace]) async -> CitySaveSummary {
         var summary = CitySaveSummary()
-        for place in places where !PlaceIdGuard.isPlaceholder(place.id.uuidString) {
+        for original in places {
             do {
+                let place = try await PlaceRepository.shared.ensureResolved(original)
                 let list = try await listForCity(of: place)
                 let wasAdded = try await add(place, to: list)
                 summary.handledIds.insert(place.id.uuidString)
@@ -76,7 +78,7 @@ final class CitySaveViewModel: ObservableObject {
                 }
                 if !summary.listNames.contains(list.name) { summary.listNames.append(list.name) }
             } catch {
-                print("❌ [CitySaveViewModel] Save of \(place.id.uuidString) failed: \(error)")
+                print("❌ [CitySaveViewModel] Save of \(original.id.uuidString) failed: \(error)")
                 summary.failed += 1
             }
         }
@@ -88,6 +90,10 @@ final class CitySaveViewModel: ObservableObject {
         let city = await resolveCity(of: place)
         let name = city ?? CityListMatcher.fallbackListName
         let key = CityListMatcher.cityKey(name)
+        // Already-loaded lists: skip the metadata fetch when the city list is already in memory.
+        if let existing = CityListMatcher.match(cityName: name, in: profile.listsViewModel.lightweightPlaceLists) {
+            return existing
+        }
         if let running = Self.inFlight[key] { return try await running.value }
         let task = Task { try await self.findOrCreateList(named: name, city: city) }
         Self.inFlight[key] = task

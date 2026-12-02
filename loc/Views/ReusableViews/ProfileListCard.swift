@@ -95,7 +95,14 @@ struct ProfileListCard: View {
 
     @ViewBuilder
     private var sharedIndicator: some View {
-        if list.isSharedWithMe, let ownerName = list.owner_name {
+        if list.isSavedByMe {
+            SharedByIndicator(
+                ownerName: list.owner_name,
+                ownerPhotoUrl: list.owner_photo_url,
+                prefix: "Saved from"
+            )
+            .accessibilityIdentifier("profile.lists.savedFrom")
+        } else if list.isSharedWithMe, let ownerName = list.owner_name {
             SharedByIndicator(
                 ownerName: ownerName,
                 ownerPhotoUrl: list.owner_photo_url,

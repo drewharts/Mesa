@@ -13,6 +13,8 @@ import SwiftUI
 struct ExternalUserProfileViewWrapper: View {
     let user: ProfileData
     let pendingListId: String?
+    /// Inline back on the avatar row (Explore / tab sheet). Nil keeps the system navigation bar.
+    let onBack: (() -> Void)?
 
     @StateObject private var viewModel: ExternalUserProfileViewModel
     @EnvironmentObject var profileVM: ProfileViewModel
@@ -28,14 +30,16 @@ struct ExternalUserProfileViewWrapper: View {
     /// - Parameters:
     ///   - user: The user profile data to display
     ///   - pendingListId: Optional list ID to auto-open (for deep link navigation)
-    init(user: ProfileData, pendingListId: String? = nil) {
+    ///   - onBack: Optional back action used when the page draws its own chevron (Explore)
+    init(user: ProfileData, pendingListId: String? = nil, onBack: (() -> Void)? = nil) {
         self.user = user
         self.pendingListId = pendingListId
+        self.onBack = onBack
         self._viewModel = StateObject(wrappedValue: ExternalUserProfileViewModel(user: user, pendingListId: pendingListId))
     }
 
     var body: some View {
-        ExternalUserProfileContentView(viewModel: viewModel)
+        ExternalUserProfileContentView(viewModel: viewModel, onBack: onBack)
             .environmentObject(profileVM)
             .environmentObject(detailPlaceVM)
             .environmentObject(userSession)

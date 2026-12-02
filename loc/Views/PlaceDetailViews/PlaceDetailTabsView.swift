@@ -235,16 +235,19 @@ struct PlaceDetailTabsView: View {
     // MARK: - One-tap save (city list)
 
     /// The bookmark saves an unsaved place into its city list in one tap; a saved place (or a dropped
-    /// pin) opens the usual list picker.
+    /// pin) opens the usual list picker. Feedback (filled icon, haptic, banner) is shown immediately;
+    /// a tap while the save is in flight is ignored so the user can't double-add.
     private func handleBookmarkTap() {
         guard !viewModel.isPlaceInList, !viewModel.isDroppedPin, let place = viewModel.currentPlace else {
             onAddToList()
             return
         }
+        guard saveBanner.beginSave([place]) else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        viewModel.isPlaceInList = true
         Task { @MainActor in
             let saved = await saveBanner.save([place], profile: profile, userSession: userSession)
-            if saved { viewModel.isPlaceInList = true }
+            if !saved { viewModel.isPlaceInList = false }
         }
     }
 

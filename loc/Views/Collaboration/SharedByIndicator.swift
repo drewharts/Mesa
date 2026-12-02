@@ -16,6 +16,8 @@ struct SharedByIndicator: View {
     let ownerName: String?
     var ownerPhotoUrl: String? = nil
     var collaboratorPhotos: [String]? = nil
+    /// Words before the owner's first name ("Shared by", or "Saved from" for a saved list).
+    var prefix: String = "Shared by"
     
     // MARK: - Constants
     
@@ -49,7 +51,7 @@ struct SharedByIndicator: View {
     }
     
     private var ownerLabel: some View {
-        Text("Shared by \(firstName)")
+        Text("\(prefix) \(firstName)")
             .font(.caption)
             .foregroundColor(.secondary)
     }
