@@ -1,5 +1,7 @@
 # Mesa agent notes (running log)
 
+Tonight in the Explore sheet (2026-12-01, branch feature/tonight-in-sheet): the Tonight shortcut no longer opens a second sheet over Explore. `ExploreDestination.tonight` is pushed onto Explore's own stack, so the sheet's content swaps (strip shows back + the vibe headline) and a tapped pick pushes the normal Explore place page; the sheet lowers to medium while that place is open so the map shows its pin (`ExploreNavigationViewModel.syncSheetHeightWithTonightPlace`). The old PlacePeek "Map" toolbar button is not used on this path. `TonightSheet` remains only for the Tonight push-notification route. Picks content is shared (`TonightPicksView`); cards are denser (64pt photo, category line dropped when the reason already names it) and the three actions take two rows, so 5 picks fit on a large sheet with little scrolling. Skeleton count and the card subtitle follow `TonightRanker.resultCount`. Still sheets: "Plan for later" and group picks.
+
 Profile double name (2026-12-01, branch fix/profile-double-name): opening another user's profile from Explore showed the name twice — once in the tab sheet header beside the back chevron, and again in bold beside the avatar. The Explore path now hides the sheet strip (grabber only) and puts the chevron on the same row as the avatar, level with the name. Search, followers, following, and deep-link paths are unchanged (system nav bar, no title). Own profile is unchanged. Instagram/TikTok icons stay next to the name.
 
 

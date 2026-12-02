@@ -2,7 +2,7 @@
 //  TonightPickCard.swift
 //  loc
 //
-//  DUMB: one Tonight pick — photo, name, one-line reason. Whole card is tappable.
+//  DUMB: one Tonight pick — photo, name, one-line reason (which already names the category). Whole card is tappable.
 //
 
 import SwiftUI
@@ -15,7 +15,7 @@ struct TonightPickCard: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 14) {
-                TonightPlaceThumbnail(place: pick.place, size: 72)
+                TonightPlaceThumbnail(place: pick.place, size: 64)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text("\(rank)")
@@ -28,7 +28,8 @@ struct TonightPickCard: View {
                             .foregroundColor(.primary)
                             .lineLimit(1)
                     }
-                    if let category = TonightRanker.displayCategory(for: pick.place) {
+                    // The reason already names the category, except for "opens later" picks.
+                    if let category = TonightRanker.displayCategory(for: pick.place), !pick.reason.contains(category) {
                         Text(category)
                             .font(.caption)
                             .foregroundColor(.secondary)
@@ -44,12 +45,13 @@ struct TonightPickCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(.secondary.opacity(0.6))
             }
-            .padding(12)
+            .padding(10)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color(.secondarySystemBackground))
             )
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("tonight.pick")
     }
 }

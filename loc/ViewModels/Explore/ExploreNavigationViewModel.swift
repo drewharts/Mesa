@@ -23,6 +23,8 @@ final class ExploreNavigationViewModel: ObservableObject {
     private let presentationService = PresentationService.shared
     private var pinnedListId: String?
     private var isActive = true
+    /// True while the sheet is lowered because a place opened from Tonight is on top.
+    private var loweredForTonightPlace = false
 
     /// The list closest to the top of the path, if any.
     private var activeList: ExploreList? {
@@ -61,6 +63,11 @@ final class ExploreNavigationViewModel: ObservableObject {
 
     // MARK: - Pushing
 
+    /// Pushes Tonight's picks (the Explore sheet's content swaps to them).
+    func openTonight() {
+        path.append(.tonight)
+    }
+
     /// Pushes a city's lists.
     func openCity(_ city: ExploreCity) {
         path.append(.city(city))
@@ -86,6 +93,7 @@ final class ExploreNavigationViewModel: ObservableObject {
 
     /// Pins or unpins the map's list filter so it matches the list on top of the path (call whenever the path changes).
     func syncMapWithPath() {
+        syncSheetHeightWithTonightPlace()
         let list = isActive ? activeList : nil
         guard list?.id != pinnedListId else { return }
         if let pinnedListId { listSheetViewModel.cancelFindTableRequest(for: pinnedListId) }
@@ -96,6 +104,20 @@ final class ExploreNavigationViewModel: ObservableObject {
             mapCoordinator?.clearTabListPins()
             listSheetViewModel.endSession()
         }
+    }
+
+    /// True when a place page sits directly on top of Tonight; the sheet lowers so the map shows that place's pin.
+    static func isPlaceOpenedFromTonight(_ path: [ExploreDestination]) -> Bool {
+        guard path.count >= 2, case .place = path[path.count - 1], case .tonight = path[path.count - 2] else { return false }
+        return true
+    }
+
+    /// Lowers the sheet while a place opened from Tonight is showing and restores its height once it is popped.
+    private func syncSheetHeightWithTonightPlace() {
+        let lowered = isActive && Self.isPlaceOpenedFromTonight(path)
+        guard lowered != loweredForTonightPlace else { return }
+        loweredForTonightPlace = lowered
+        if lowered { tabSheet?.lowerToMedium() } else { tabSheet?.restoreFromLowered() }
     }
 
     /// Starts the list's map session and asks the map to show only its pins.
