@@ -70,6 +70,7 @@ final class PlaceTimesShotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-PlaceTimesHarness", "-PlaceTimesScenario", scenario, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
+        dismissSystemAlerts()
         return app
     }
 
@@ -83,7 +84,21 @@ final class PlaceTimesShotTests: XCTestCase {
         entry.tap()
     }
 
+    /// The app underneath the harness asks for notifications and location; accept so the shots stay clean.
+    private func dismissSystemAlerts() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<4 {
+            var tapped = false
+            for label in ["Allow While Using App", "Allow", "OK"] {
+                let button = springboard.alerts.buttons[label]
+                if button.waitForExistence(timeout: 2) { button.tap(); tapped = true; break }
+            }
+            if !tapped { break }
+        }
+    }
+
     private func shot(_ name: String, _ app: XCUIApplication) {
+        dismissSystemAlerts()
         sleep(1)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
