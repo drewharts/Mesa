@@ -234,6 +234,11 @@ struct locApp: App {
                         UpdateRequiredView()
                     }
                 }
+                #if DEBUG
+                .overlay {
+                    if CommandLine.arguments.contains("-PlaceTimesHarness") { PlaceTimesHarnessView() }
+                }
+                #endif
                 .task { await updateGate.check() }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                     Task { await updateGate.check() }
