@@ -16,7 +16,7 @@ struct ExploreTabView: View {
     @EnvironmentObject var locationManager: LocationManager
     @EnvironmentObject var mapDisplayCoordinatorVM: MapDisplayCoordinatorViewModel
     let tabSheet: TabSheetViewModel
-    @StateObject private var navigation = ExploreNavigationViewModel()
+    @ObservedObject private var navigation = ExploreNavigationViewModel.shared
 
     let onOpenPlaceDetail: (DetailPlace) -> Void
     /// True while the Explore tab is the visible one; a false-to-true change refreshes content.
@@ -59,7 +59,10 @@ struct ExploreTabView: View {
                 )
             }
         }
-        .onAppear { navigation.bind(mapCoordinator: mapDisplayCoordinatorVM, tabSheet: tabSheet) }
+        .onAppear {
+            navigation.bind(mapCoordinator: mapDisplayCoordinatorVM, tabSheet: tabSheet)
+            navigation.syncMapWithPath()
+        }
         .onChange(of: navigation.path) { _, _ in
             navigation.syncMapWithPath()
             navigation.clearHeaderIfAtRoot()

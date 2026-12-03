@@ -66,3 +66,40 @@ enum ExploreListSort: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 }
+
+
+extension ExploreList {
+    /// Enough to open a featured list's sheet before its row has been fetched (title and id are known from the card).
+    static func provisional(from config: FeaturedListConfig) -> ExploreList {
+        ExploreList(
+            id: config.listId,
+            name: config.title,
+            city: nil,
+            imageURL: nil,
+            ownerId: "",
+            placeCount: 0,
+            createdAt: nil,
+            updatedAt: nil,
+            latitude: nil,
+            longitude: nil
+        )
+    }
+
+    /// A profile list opened in the Explore sheet so its places can be pinned on the map.
+    init(_ list: LightweightPlaceList, ownerId: String, ownerName: String?, ownerPhotoURL: String?) {
+        self.init(
+            id: list.list_id,
+            name: list.name,
+            city: list.city,
+            imageURL: list.image,
+            ownerId: list.owner_id ?? ownerId,
+            placeCount: list.place_count,
+            createdAt: list.created_at,
+            updatedAt: list.updated_at,
+            latitude: list.averageLocation?.latitude,
+            longitude: list.averageLocation?.longitude,
+            ownerName: list.owner_name ?? ownerName,
+            ownerPhotoURL: list.owner_photo_url ?? ownerPhotoURL
+        )
+    }
+}

@@ -12,6 +12,9 @@ import Foundation
 @MainActor
 final class ExploreNavigationViewModel: ObservableObject {
 
+    /// Shared so Search (and other tabs) can open a profile in the Explore sheet. Tests construct their own instance.
+    static let shared = ExploreNavigationViewModel()
+
     // MARK: - Published State
 
     @Published var path: [ExploreDestination] = []
@@ -88,6 +91,12 @@ final class ExploreNavigationViewModel: ObservableObject {
     /// Pushes another user's profile.
     func openProfile(_ profile: ProfileData) {
         path.append(.user(profile))
+    }
+
+    /// Shows a profile as the only destination in the Explore sheet (from Search). Back returns to Explore's root,
+    /// and a list tapped on this profile can be pushed so its places pin on the map.
+    func showProfile(_ profile: ProfileData) {
+        path = [.user(profile)]
     }
 
     // MARK: - Map Pins

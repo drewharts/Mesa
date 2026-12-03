@@ -260,16 +260,21 @@ final class ExploreTabViewModel: ObservableObject {
 
     // MARK: - Opening Lists
 
-    /// Resolves the featured list (fetching just its row if needed) and hands it to `open`; reports a failure instead of doing nothing.
+    /// Opens the featured list immediately (cached row, or a provisional list from the card) so the sheet is
+    /// not blocked on a network fetch. If the row was missing, it is fetched in the background; a failure is
+    /// reported without dismissing the sheet the user already has.
     func openFeatured(_ config: FeaturedListConfig, findTable: Bool, using open: (ExploreList, Bool) -> Void) async {
         guard openingListId == nil else { return }
-        openingListId = config.listId
-        defer { openingListId = nil }
-        guard let list = await featuredList(for: config) else {
-            reportOpenFailure(listId: config.listId, reason: "featured list could not be loaded")
+        if let list = featuredLists[config.listId] {
+            open(list, findTable)
             return
         }
-        open(list, findTable)
+        open(.provisional(from: config), findTable)
+        openingListId = config.listId
+        defer { openingListId = nil }
+        if await featuredList(for: config) == nil {
+            reportOpenFailure(listId: config.listId, reason: "featured list could not be loaded")
+        }
     }
 
     /// Returns the featured list for a config, fetching its row on demand (twice) if the page load has not finished.

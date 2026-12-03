@@ -136,8 +136,10 @@ struct ListPlacesScrollView: View {
 
     /// Opens the "Find a table" form when Explore asked for it for this list, and consumes the request only
     /// once the form is confirmed on screen (a torn-down or too-early instance leaves it for the next one).
+    /// Does not wait for the reservable-places lookup: the user already asked to find a table, and the form
+    /// (party, day, window) does not need that result or the list's places.
     private func openFindTableIfRequested() async {
-        guard showsFindTable, let listId, sheetVM.hasFindTableRequest(for: listId) else { return }
+        guard findTableVM.isOffered, let listId, sheetVM.hasFindTableRequest(for: listId) else { return }
         guard await findTableVM.presentFormWhenHostSettled(listId: listId), !Task.isCancelled else { return }
         sheetVM.completeFindTableRequest(for: listId)
     }
@@ -207,9 +209,9 @@ struct ListPlacesScrollView: View {
             .onChange(of: showsFindTableButton, initial: true) { _, shows in
                 onHeaderFindTable?(shows ? { findTableVM.presentForm() } : nil)
             }
-            // Opened from Explore's "Find a table": show the form (Tonight, party of 2 by default) once this list is up.
-            // Keyed on the request so it also fires for a list that is already open; cancelled with the view.
-            .task(id: "\(String(describing: sheetVM.findTableRequest))-\(showsFindTable)") { await openFindTableIfRequested() }
+            // Opened from Explore's "Find a table": show the form (Tonight, party of 2 by default) as soon as this list is up.
+            // Keyed on the request and list, not on the reservable lookup, so the form is not blocked on a network fetch.
+            .task(id: "\(String(describing: sheetVM.findTableRequest))-\(listId ?? "")") { await openFindTableIfRequested() }
             .animation(.easeInOut(duration: 0.3), value: findTableVM.scopeIds)
             .animation(.easeInOut(duration: 0.25), value: isCollapsed)
             // A narrower filter may leave too few tiles to scroll; ask for the next page so more can match.

@@ -44,7 +44,7 @@ struct ExploreDestinationView: View {
             ExplorePlaceDestinationView(placeId: placeId, onHeader: onHeader, onBack: onBack)
                 .id(placeId)
         case .user(let profile):
-            ExploreUserProfileDestinationView(profile: profile, onHeader: onHeader, onBack: onBack)
+            ExploreUserProfileDestinationView(profile: profile, onListTap: onListTap, onHeader: onHeader, onBack: onBack)
         }
     }
 }

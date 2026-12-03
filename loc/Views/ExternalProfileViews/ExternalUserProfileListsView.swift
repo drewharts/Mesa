@@ -18,6 +18,8 @@ struct IdentifiableInt: Identifiable {
 struct ExternalUserProfileListsView: View {
     @ObservedObject var viewModel: ExternalUserProfileViewModel
     let placeLists: [LightweightPlaceList]
+    /// When set, a list tap pushes the list in the Explore sheet (pins on the map) instead of a nested sheet.
+    var onListTap: ((LightweightPlaceList) -> Void)? = nil
 
     @State private var placeColors: [UUID: Color] = [:]
     @State private var selectedListItem: IdentifiableInt?
@@ -128,7 +130,11 @@ struct ExternalUserProfileListsView: View {
                     placeColors: $placeColors,
                     config: .external,
                     onTap: {
-                        selectedListItem = IdentifiableInt(id: index)
+                        if let onListTap {
+                            onListTap(list)
+                        } else {
+                            selectedListItem = IdentifiableInt(id: index)
+                        }
                     }
                 )
                 .onAppear {

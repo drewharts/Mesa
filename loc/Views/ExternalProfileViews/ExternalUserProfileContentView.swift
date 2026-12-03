@@ -12,6 +12,8 @@ struct ExternalUserProfileContentView: View {
     @ObservedObject var viewModel: ExternalUserProfileViewModel
     /// Inline back on the avatar row. When set, the system navigation bar is hidden.
     var onBack: (() -> Void)? = nil
+    /// When set, a list tap is handed to the Explore sheet instead of presenting a nested list sheet.
+    var onListTap: ((LightweightPlaceList) -> Void)? = nil
     @EnvironmentObject var profileVM: ProfileViewModel
     @EnvironmentObject var userSession: UserSession
     @EnvironmentObject var detailPlaceVM: DetailPlaceViewModel
@@ -140,7 +142,7 @@ struct ExternalUserProfileContentView: View {
                         }
 
                         // Place Lists
-                        ExternalUserProfileListsView(viewModel: viewModel, placeLists: viewModel.userLists)
+                        ExternalUserProfileListsView(viewModel: viewModel, placeLists: viewModel.userLists, onListTap: onListTap)
                             .padding(.top, (viewModel.isCuratedProfile || !viewModel.showsReviewsSection) ? 16 : 0)
                     }
 
