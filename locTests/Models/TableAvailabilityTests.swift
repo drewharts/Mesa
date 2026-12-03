@@ -141,4 +141,25 @@ final class TableAvailabilityTests: XCTestCase {
         let place = PlaceTableAvailability(placeId: "p", bookingURL: "javascript:alert(1)", status: .available)
         XCTAssertNil(place.bookingDestination)
     }
+
+    func testMixedProvidersLabelAndOpenTableBookingLink() throws {
+        let response = try decode("""
+        {"checked":3,"places":[
+          {"place_id":"A","provider":"opentable","status":"available","slots":[{"time":"19:00","type":"Standard"}],
+           "booking_url":"https://www.opentable.com/booking/restref/availability?rid=27115&restref=27115&lang=en-US&datetime=2026-12-08T19%3A00&covers=2"},
+          {"place_id":"B","provider":"resy","status":"none","slots":[]},
+          {"place_id":"C","provider":"opentable","status":"none","slots":[]}]}
+        """)
+        XCTAssertEqual(response.providerNames, ["Resy", "OpenTable"])
+        XCTAssertEqual(response.providerName, "Resy & OpenTable")
+        let url = try XCTUnwrap(response.places[0].bookingDestination)
+        XCTAssertEqual(url.host, "www.opentable.com")
+        XCTAssertTrue(url.absoluteString.contains("datetime=2026-12-08T19%3A00"))
+        XCTAssertTrue(url.absoluteString.contains("covers=2"))
+    }
+
+    func testOpenTableOnlyLabel() throws {
+        let response = try decode(#"{"checked":1,"places":[{"place_id":"A","provider":"opentable","status":"none"}]}"#)
+        XCTAssertEqual(response.providerName, "OpenTable")
+    }
 }

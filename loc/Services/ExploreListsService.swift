@@ -233,22 +233,35 @@ final class ExploreListsService {
 
     // MARK: - Reservations
 
-    /// Returns whether at least one place in the list has a Resy venue; nil when the lookup fails.
+    /// Returns whether at least one place in the list has a Resy venue or an OpenTable restaurant; nil when the
+    /// lookup fails. Resy is checked first; OpenTable only when the list has no Resy place.
     func listHasReservablePlaces(listId: String) async -> Bool? {
         do {
-            let rows: [ListItemRow] = try await supabase.client
-                .from("place_list_items")
-                .select("list_id, places!inner(resy_venue_id)")
-                .in("list_id", values: Self.idVariants([listId]))
-                .filter("places.resy_venue_id", operator: "not.is", value: "null")
-                .limit(1)
-                .execute()
-                .value
-            return !rows.isEmpty
+            if try await listHasPlace(listId: listId, withNonNull: "resy_venue_id") { return true }
         } catch {
             print("⚠️ [ExploreListsService] Resy lookup failed for \(listId): \(error)")
             return nil
         }
+        do {
+            return try await listHasPlace(listId: listId, withNonNull: "opentable_rid")
+        } catch {
+            // An OpenTable lookup failure must not hide a list that worked before OpenTable existed.
+            print("⚠️ [ExploreListsService] OpenTable lookup failed for \(listId): \(error)")
+            return false
+        }
+    }
+
+    /// True when some place in the list has a non-null `places.<column>`.
+    private func listHasPlace(listId: String, withNonNull column: String) async throws -> Bool {
+        let rows: [ListItemRow] = try await supabase.client
+            .from("place_list_items")
+            .select("list_id, places!inner(\(column))")
+            .in("list_id", values: Self.idVariants([listId]))
+            .filter("places.\(column)", operator: "not.is", value: "null")
+            .limit(1)
+            .execute()
+            .value
+        return !rows.isEmpty
     }
 
     // MARK: - Owners

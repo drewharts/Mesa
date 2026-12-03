@@ -129,7 +129,7 @@ final class FindTableViewModel: ObservableObject {
         "Checking \(placesPhrase(count: scope.placeIds.count))"
     }
 
-    /// "Checked 40 of 117 · 6 have tables" while streaming; "Checked N Sushi places on Resy · M have tables" when done.
+    /// "Checked 40 of 117 · 6 have tables" while streaming; "Checked N Sushi places on Resy & OpenTable · M have tables" when done.
     var resultsSummary: String? {
         guard case .results(let results) = state else { return nil }
         let tables = results.withTables.count
@@ -390,7 +390,7 @@ final class FindTableViewModel: ObservableObject {
 
     // MARK: - Booking
 
-    /// Opens a place's booking page: the Resy app via its universal link when installed, otherwise Safari.
+    /// Opens a place's booking page: the Resy/OpenTable app via its universal link when installed, otherwise Safari.
     func openBooking(for availability: PlaceTableAvailability) {
         guard let url = availability.bookingDestination else { return }
         UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { opened in

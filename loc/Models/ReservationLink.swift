@@ -12,6 +12,8 @@ struct ReservationLink: Codable, Equatable {
     let url: String?
 
     /// Returns the parsed https/http URL, or nil when the backend returned no usable link.
+    /// OpenTable links (e.g. https://www.opentable.com/booking/restref/availability?rid=…&datetime=…&covers=…)
+    /// are accepted as-is so their query (date, time, party size) reaches OpenTable intact.
     var destinationURL: URL? {
         guard let raw = url?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty,
               let parsed = URL(string: raw),
@@ -37,6 +39,20 @@ struct ReservationLink: Codable, Equatable {
         case "yelp": return "Yelp"
         default: return nil
         }
+    }
+
+    /// Display names in a stable order (Resy, OpenTable, Tock, SevenRooms, Yelp), unknown keys and duplicates dropped.
+    static func orderedProviderNames(_ providers: [String?]) -> [String] {
+        let order = ["Resy", "OpenTable", "Tock", "SevenRooms", "Yelp"]
+        let names = Set(providers.compactMap { providerDisplayName($0) })
+        return order.filter { names.contains($0) }
+    }
+
+    /// "Resy", "Resy & OpenTable", "Resy, OpenTable & Tock"; nil when there are none.
+    static func joinedProviderNames(_ names: [String]) -> String? {
+        guard let last = names.last else { return nil }
+        guard names.count > 1 else { return last }
+        return names.dropLast().joined(separator: ", ") + " & " + last
     }
 
     /// Returns the asset catalog name of the provider's logo, or nil when unrecognized.
