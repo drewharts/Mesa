@@ -100,8 +100,8 @@ final class ExploreProfileSheetTests: XCTestCase {
         XCTAssertEqual(converted.imageURL, "https://example.com/c.jpg")
         XCTAssertEqual(converted.ownerId, profile.id)
         XCTAssertEqual(converted.placeCount, 8)
-        XCTAssertEqual(converted.latitude, 40.76, accuracy: 0.0001)
-        XCTAssertEqual(converted.longitude, -73.98, accuracy: 0.0001)
+        XCTAssertEqual(converted.latitude ?? .nan, 40.76, accuracy: 0.0001)
+        XCTAssertEqual(converted.longitude ?? .nan, -73.98, accuracy: 0.0001)
         XCTAssertEqual(converted.ownerName, "Ada Lovelace")
         XCTAssertEqual(converted.ownerPhotoURL, "https://example.com/ada.jpg")
     }
