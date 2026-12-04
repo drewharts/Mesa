@@ -76,7 +76,8 @@ final class TableAvailabilityTests: XCTestCase {
                                    headerFields: ["Retry-After": TableAvailabilityService.httpDateString(when)])!
         let mapped = TableAvailabilityService.error(for: date, now: now)
         guard case .rateLimited(let retryAfter) = mapped, let retryAfter else {
-            return XCTFail("expected rateLimited with Retry-After, got \(String(describing: mapped))")
+            XCTFail("expected rateLimited with Retry-After, got \(String(describing: mapped))")
+            return
         }
         XCTAssertEqual(retryAfter, 8, accuracy: 0.5)
     }

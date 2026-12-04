@@ -9,41 +9,36 @@
 import XCTest
 @testable import loc
 
-private final class ScriptedAvailabilityService: TableAvailabilityFetching, @unchecked Sendable {
+private actor ScriptedAvailabilityService: TableAvailabilityFetching {
     struct Call {
         let placeIds: [String]
     }
 
-    private let lock = NSLock()
     private var _calls: [Call] = []
-    var calls: [Call] {
-        lock.lock(); defer { lock.unlock() }
-        return _calls
+    private var outcomes: [String: [Result<TableAvailabilityResponse, TableAvailabilityError>]] = [:]
+    private var defaultSuccessChecked: Int?
+
+    var calls: [Call] { _calls }
+
+    func configure(
+        outcomes: [String: [Result<TableAvailabilityResponse, TableAvailabilityError>]] = [:],
+        defaultSuccessChecked: Int? = nil
+    ) {
+        self.outcomes = outcomes
+        self.defaultSuccessChecked = defaultSuccessChecked
     }
 
-    /// Remaining outcomes for each chunk (keyed by its first id). Empty array means success.
-    var outcomes: [String: [Result<TableAvailabilityResponse, TableAvailabilityError>]] = [:]
-    var defaultSuccessChecked: Int? = nil
-
-    /// Sync so NSLock is not used from an async context (Swift 6).
-    private func nextOutcome(ids: [String]) -> Result<TableAvailabilityResponse, TableAvailabilityError>? {
-        lock.lock()
-        defer { lock.unlock() }
+    func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
+        let ids = request.placeIds ?? []
         _calls.append(Call(placeIds: ids))
         let key = ids.first ?? ""
         var remaining = outcomes[key] ?? []
         let next = remaining.isEmpty ? nil : remaining.removeFirst()
         outcomes[key] = remaining
-        return next
-    }
-
-    func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
-        let ids = request.placeIds ?? []
-        if let next = nextOutcome(ids: ids) {
+        if let next {
             return try next.get()
         }
-        let checked = defaultSuccessChecked ?? ids.count
-        return TableAvailabilityResponse(checked: checked, places: [])
+        return TableAvailabilityResponse(checked: defaultSuccessChecked ?? ids.count, places: [])
     }
 }
 
@@ -69,17 +64,19 @@ final class FindTableSearchTests: XCTestCase {
     func testRetriesRateLimitedChunkAndCompletes() async {
         let service = ScriptedAvailabilityService()
         let places = ids(20)
-        service.outcomes[places[0]] = [.failure(.rateLimited(retryAfter: 0))]
+        await service.configure(outcomes: [places[0]: [.failure(.rateLimited(retryAfter: 0))]])
         let viewModel = viewModel(service)
         await search(viewModel, ids: places)
 
         guard case .results(let results) = viewModel.state else {
-            return XCTFail("expected results, got \(viewModel.state)")
+            XCTFail("expected results, got \(viewModel.state)")
+            return
         }
         XCTAssertTrue(results.isComplete)
         XCTAssertEqual(results.failedChunks, 0)
-        XCTAssertEqual(service.calls.count, 2, "one 429 then a retry on the single chunk")
-        XCTAssertEqual(Set(service.calls.flatMap(\.placeIds)), Set(places))
+        let calls = await service.calls
+        XCTAssertEqual(calls.count, 2, "one 429 then a retry on the single chunk")
+        XCTAssertEqual(Set(calls.flatMap(\.placeIds)), Set(places))
         XCTAssertFalse((viewModel.resultsSummary ?? "").contains("could not be checked")
                        || (viewModel.resultsSummary ?? "").localizedCaseInsensitiveContains("couldn't check"))
     }
@@ -87,34 +84,37 @@ final class FindTableSearchTests: XCTestCase {
     func testRetriesTransientErrorThenSucceeds() async {
         let service = ScriptedAvailabilityService()
         let places = ids(10)
-        service.outcomes[places[0]] = [.failure(.transient)]
+        await service.configure(outcomes: [places[0]: [.failure(.transient)]])
         let viewModel = viewModel(service)
         await search(viewModel, ids: places)
         guard case .results(let results) = viewModel.state else {
-            return XCTFail("expected results, got \(viewModel.state)")
+            XCTFail("expected results, got \(viewModel.state)")
+            return
         }
         XCTAssertEqual(results.failedChunks, 0)
-        XCTAssertEqual(service.calls.count, 2)
+        XCTAssertEqual(await service.calls.count, 2)
     }
 
     // MARK: - 458-place list
 
     func testFourHundredFiftyEightPlacesCompleteInFourChunks() async {
         let service = ScriptedAvailabilityService()
-        service.defaultSuccessChecked = 1
+        await service.configure(defaultSuccessChecked: 1)
         let viewModel = viewModel(service)
         let places = ids(458)
         await search(viewModel, ids: places)
 
         guard case .results(let results) = viewModel.state else {
-            return XCTFail("expected results, got \(viewModel.state)")
+            XCTFail("expected results, got \(viewModel.state)")
+            return
         }
         XCTAssertTrue(results.isComplete)
         XCTAssertEqual(results.failedChunks, 0)
         XCTAssertEqual(results.checkedOnProvider, 4, "one Resy hit recorded per successful chunk")
-        XCTAssertEqual(service.calls.count, 4)
-        XCTAssertEqual(service.calls.map { $0.placeIds.count }, [150, 150, 150, 8])
-        XCTAssertEqual(Set(service.calls.flatMap(\.placeIds)), Set(places))
+        let calls = await service.calls
+        XCTAssertEqual(calls.count, 4)
+        XCTAssertEqual(calls.map { $0.placeIds.count }, [150, 150, 150, 8])
+        XCTAssertEqual(Set(calls.flatMap(\.placeIds)), Set(places))
         XCTAssertEqual(viewModel.resultsSummary, "Checked 4 places on Resy · 0 have tables")
         XCTAssertFalse(viewModel.showsSearchShimmer)
     }
@@ -125,13 +125,16 @@ final class FindTableSearchTests: XCTestCase {
         let service = ScriptedAvailabilityService()
         let places = ids(300)
         // Two chunks of 150; the second is a non-retryable failure.
-        service.outcomes[places[150]] = [.failure(.failed)]
-        service.defaultSuccessChecked = 29
+        await service.configure(
+            outcomes: [places[150]: [.failure(.failed)]],
+            defaultSuccessChecked: 29
+        )
         let viewModel = viewModel(service)
         await search(viewModel, ids: places)
 
         guard case .results(let results) = viewModel.state else {
-            return XCTFail("expected results, got \(viewModel.state)")
+            XCTFail("expected results, got \(viewModel.state)")
+            return
         }
         XCTAssertTrue(results.isComplete)
         XCTAssertEqual(results.failedChunks, 1)
@@ -145,19 +148,18 @@ final class FindTableSearchTests: XCTestCase {
         XCTAssertFalse(summary.hasPrefix("Checked 29 places on Resy"), "partial search must not read as a total: \(summary)")
     }
 
-
     func testResultsSummaryIsNilWhileSearchIsRunning() async {
         let hanging = HangingAvailabilityService()
         let viewModel = FindTableViewModel(service: hanging, cache: TableAvailabilityCache(), sleep: { _ in })
         viewModel.search(listId: "list", scope: TableSearchScope(placeIds: ids(10), label: nil))
         let deadline = Date().addingTimeInterval(1)
-        while !hanging.hasStarted, Date() < deadline {
+        while !(await hanging.hasStarted), Date() < deadline {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
-        XCTAssertTrue(hanging.hasStarted)
+        XCTAssertTrue(await hanging.hasStarted)
         XCTAssertTrue(viewModel.showsSearchShimmer)
         XCTAssertNil(viewModel.resultsSummary, "no checking/checked sentence while the search is running")
-        hanging.allow = true
+        await hanging.release()
         let done = Date().addingTimeInterval(2)
         while viewModel.isLoading || viewModel.isStreaming, Date() < done {
             try? await Task.sleep(nanoseconds: 5_000_000)
@@ -167,29 +169,20 @@ final class FindTableSearchTests: XCTestCase {
     }
 }
 
-/// Holds the first search until `allow` is set so the in-flight UI can be asserted.
-private final class HangingAvailabilityService: TableAvailabilityFetching, @unchecked Sendable {
-    private let lock = NSLock()
+/// Holds the first search until `release()` is called so the in-flight UI can be asserted.
+private actor HangingAvailabilityService: TableAvailabilityFetching {
     private var started = false
     private var released = false
 
-    var hasStarted: Bool {
-        lock.lock(); defer { lock.unlock() }
-        return started
-    }
+    var hasStarted: Bool { started }
 
-    var allow: Bool {
-        get { lock.lock(); defer { lock.unlock() }; return released }
-        set { lock.lock(); released = newValue; lock.unlock() }
-    }
-
-    private func markStarted() {
-        lock.lock(); started = true; lock.unlock()
+    func release() {
+        released = true
     }
 
     func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
-        markStarted()
-        while !allow && !Task.isCancelled {
+        started = true
+        while !released && !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
         return TableAvailabilityResponse(checked: 0, places: [])
