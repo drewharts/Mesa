@@ -85,7 +85,8 @@ class SearchPageViewModel: ObservableObject {
         onPlaceSelected?(place)
     }
 
-    /// Handle user selection from search results — dismisses search and navigates via MainView
+    /// Handle user selection from search results — dismisses search and opens the profile as an Explore sheet
+    /// so tapping one of their lists shows its places on the map.
     func handleUserSelection(_ user: ProfileData) {
         guard let currentUserId = userSession?.currentUserId else { return }
 
@@ -96,13 +97,13 @@ class SearchPageViewModel: ObservableObject {
         onDismiss?()
 
         if user.id == currentUserId {
-            // Own profile: selectUser sets shouldNavigateToOwnProfile, fullScreenCover handles it
+            // Own profile: selectUser sets shouldNavigateToOwnProfile, which opens the Profile tab
             userProfileNavigationViewModel?.selectUser(user, currentUserId: currentUserId, shouldPresent: false)
         } else {
-            // External user: navigate in MainView after sheet dismissal (PlaceSavers pattern)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-                self?.userProfileNavigationViewModel?.selectUser(user, currentUserId: currentUserId)
-            }
+            // External user: put the profile on the Explore path first, then show the Explore
+            // sheet. The shared navigation keeps the path if the tab is created on this visit.
+            ExploreNavigationViewModel.shared.showProfile(user)
+            AppTabRouter.shared.select(.explore)
         }
 
         // Notify callback

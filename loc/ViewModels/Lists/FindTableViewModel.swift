@@ -178,8 +178,8 @@ final class FindTableViewModel: ObservableObject {
         hasFormAppeared = true
     }
 
-    /// Opens the form (Tonight, party of 2) once the host list sheet has settled, and re-presents it if SwiftUI drops
-    /// the presentation while that sheet is still animating in. Returns true when the form is confirmed on screen.
+    /// Opens the form (Tonight, party of 2) immediately, then re-presents it if SwiftUI drops the
+    /// presentation while the host list sheet is still animating in. Returns true when the form is confirmed on screen.
     func presentFormWhenHostSettled(listId: String) async -> Bool {
         guard isOffered else {
             FindTableLog.log("list \(listId): backend does not offer availability (gate closed), form not shown")
@@ -189,22 +189,24 @@ final class FindTableViewModel: ObservableObject {
             selectPreset(.tonight)
             partySize = 2
         }
+        FindTableLog.log("list \(listId): presenting form immediately")
+        isFormPresented = true
         for attempt in 1...5 {
-            try? await Task.sleep(nanoseconds: attempt == 1 ? 700_000_000 : 500_000_000)
+            try? await Task.sleep(nanoseconds: attempt == 1 ? 150_000_000 : 250_000_000)
             guard !Task.isCancelled else {
                 FindTableLog.log("list \(listId): presenter cancelled on attempt \(attempt)")
-                return false
+                return hasFormAppeared
             }
             if hasFormAppeared {
                 FindTableLog.log("list \(listId): form on screen after \(attempt - 1) re-present(s)")
                 return true
             }
-            FindTableLog.log("list \(listId): presenting form, attempt \(attempt)")
+            FindTableLog.log("list \(listId): re-presenting form, attempt \(attempt)")
             isFormPresented = false
-            try? await Task.sleep(nanoseconds: 80_000_000)
+            try? await Task.sleep(nanoseconds: 50_000_000)
             isFormPresented = true
         }
-        try? await Task.sleep(nanoseconds: 500_000_000)
+        try? await Task.sleep(nanoseconds: 250_000_000)
         FindTableLog.log("list \(listId): gave up, form on screen = \(hasFormAppeared)")
         return hasFormAppeared
     }

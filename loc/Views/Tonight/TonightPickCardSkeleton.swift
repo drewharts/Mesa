@@ -17,7 +17,7 @@ struct TonightPickCardSkeleton: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color(.secondarySystemBackground))

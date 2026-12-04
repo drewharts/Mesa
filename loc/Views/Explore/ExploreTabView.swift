@@ -16,7 +16,7 @@ struct ExploreTabView: View {
     @EnvironmentObject var locationManager: LocationManager
     @EnvironmentObject var mapDisplayCoordinatorVM: MapDisplayCoordinatorViewModel
     let tabSheet: TabSheetViewModel
-    @StateObject private var navigation = ExploreNavigationViewModel()
+    @ObservedObject private var navigation = ExploreNavigationViewModel.shared
 
     let onOpenPlaceDetail: (DetailPlace) -> Void
     /// True while the Explore tab is the visible one; a false-to-true change refreshes content.
@@ -59,7 +59,10 @@ struct ExploreTabView: View {
                 )
             }
         }
-        .onAppear { navigation.bind(mapCoordinator: mapDisplayCoordinatorVM, tabSheet: tabSheet) }
+        .onAppear {
+            navigation.bind(mapCoordinator: mapDisplayCoordinatorVM, tabSheet: tabSheet)
+            navigation.syncMapWithPath()
+        }
         .onChange(of: navigation.path) { _, _ in
             navigation.syncMapWithPath()
             navigation.clearHeaderIfAtRoot()
@@ -121,9 +124,9 @@ struct ExploreTabView: View {
 
     private var shortcutsRow: some View {
         HStack(spacing: 12) {
-            ExploreShortcutCard(icon: "sparkles", title: "Tonight", subtitle: "3 instant picks", tint: .mesaAccent) {
+            ExploreShortcutCard(icon: "sparkles", title: "Tonight", subtitle: "Instant picks for right now", tint: .mesaAccent) {
                 Analytics.track(.navTapped, ["item": "tonight", "from": "explore"])
-                activeShortcut = .tonight
+                navigation.openTonight()
             }
             ExploreShortcutCard(icon: "rectangle.stack.fill", title: "Fresh finds", subtitle: "Swipe new places", tint: .orange) {
                 Analytics.track(.navTapped, ["item": "fresh_finds", "from": "explore"])

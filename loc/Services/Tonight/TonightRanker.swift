@@ -16,8 +16,9 @@
 //    * Must fit the vibe per TonightCategoryClassifier (Dinner = restaurants only,
 //      Coffee = cafes/coffee shops only, Drinks = bars, Lunch = no bars/nightlife...).
 //    * Closed right now, temporarily/permanently closed, or > 50 km: out.
-//  If fewer than 3 eligible places are nearby the radius widens
-//  (3 km -> 8 km -> 20 km -> 50 km); if still fewer, fewer picks are shown.
+//  Up to `resultCount` (5) picks are shown. If fewer than `minNearby` (3) eligible places are
+//  nearby the radius widens (3 km -> 8 km -> 20 km -> 50 km), so a 4th/5th pick never drags in
+//  a place from a wider ring on its own. If fewer qualify, fewer picks are shown.
 //
 
 import Foundation
@@ -25,9 +26,12 @@ import CoreLocation
 
 struct TonightRanker {
     static let maxDistanceMeters: Double = 50_000
-    /// Search radii tried in order until `resultCount` eligible picks are found.
+    /// Search radii tried in order until `minNearby` eligible picks are found.
     static let radiusSteps: [Double] = [3_000, 8_000, 20_000, 50_000]
-    static let resultCount = 3
+    /// How many picks Tonight shows (fewer when fewer qualify).
+    static let resultCount = 5
+    /// Eligible places needed inside a radius before it stops widening.
+    static let minNearby = 3
 
     /// Generic category labels that say nothing about a place's vibe.
     static let genericCategories: Set<String> = [
@@ -43,8 +47,9 @@ struct TonightRanker {
     var usesMetric: Bool = Locale.current.measurementSystem != .us
     var openStatus: (DetailPlace) -> OpenStatus = { OpenStatusService.getStatus(for: $0) }
 
-    /// Returns up to `limit` eligible picks, widening the radius until enough are found.
-    func rank(candidates: [TonightCandidate], places: [String: DetailPlace], limit: Int = TonightRanker.resultCount) -> [TonightPick] {
+    /// Returns up to `limit` eligible picks, widening the radius until `widenUntil` (default `limit`) are found.
+    func rank(candidates: [TonightCandidate], places: [String: DetailPlace], limit: Int = TonightRanker.resultCount, widenUntil: Int? = nil) -> [TonightPick] {
+        let widenTarget = widenUntil ?? limit
         var eligible: [TonightPick] = []
         for candidate in candidates {
             guard let place = places[candidate.placeId.lowercased()] else { continue }
@@ -53,7 +58,7 @@ struct TonightRanker {
         }
         for radius in Self.radiusSteps {
             let within = eligible.filter { ($0.distanceMeters ?? 0) <= radius }
-            if within.count >= limit { return Array(within.sorted(by: Self.ordering).prefix(limit)) }
+            if within.count >= widenTarget { return Array(within.sorted(by: Self.ordering).prefix(limit)) }
         }
         return Array(eligible.sorted(by: Self.ordering).prefix(limit))
     }

@@ -3,7 +3,7 @@
 //  loc
 //
 //  DUMB Component: a bottom sheet laid over the map (Google/Apple Maps style) that hosts a tab's
-//  content. It rests at the medium or large detent chosen by `TabSheetViewModel`, can be dragged
+//  content. It rests at the medium, root (Explore's start) or large detent chosen by `TabSheetViewModel`, can be dragged
 //  between them by dragging its fixed header strip (grabber + compact title; or all the way down to dismiss it), and slides
 //  out of view when not presented. The strip never scrolls, so dragging it can't be mistaken for scrolling the content. It is
 //  not a system sheet, so the tab bar stays visible and the map's own sheets are unaffected.

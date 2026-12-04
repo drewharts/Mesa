@@ -41,7 +41,7 @@ final class TonightViewModel: ObservableObject {
     private var friendNames: [String: String] = [:]
     private var origin: CLLocation?
     private var hasLoaded = false
-    /// Page 0 is the default top 3; later pages are the next best candidates, 3 at a time.
+    /// Page 0 is the top picks; later pages are the next best candidates, `TonightRanker.resultCount` at a time.
     private var pages: [[TonightPick]] = []
     private var pageIndex = 0
 
@@ -105,7 +105,7 @@ final class TonightViewModel: ObservableObject {
         PresentationService.shared.present(.groupPick(pickId: summary.id))
     }
 
-    /// Swaps in the next best 3 places from the same ranked list, wrapping back to the top picks.
+    /// Swaps in the next best places from the same ranked list, wrapping back to the top picks.
     func showMoreOptions() {
         guard pages.count > 1 else { return }
         pageIndex = (pageIndex + 1) % pages.count
@@ -193,12 +193,12 @@ final class TonightViewModel: ObservableObject {
     private func rerank(reportAnalytics: Bool) {
         guard let userId = userSession.currentUserId else { return }
         let ranker = TonightRanker(vibe: vibe, origin: origin, currentUserId: userId, friendNames: friendNames)
-        let picks = ranker.rank(candidates: candidates, places: details)
-        // Default stays the top 3; extra pages come from a wider ranking, minus what's already shown.
+        let picks = ranker.rank(candidates: candidates, places: details, widenUntil: TonightRanker.minNearby)
+        // Page 0 is the top picks; extra pages come from a wider ranking, minus what's already shown.
         let shown = Set(picks.map(\.placeId))
         // No cap: "More options" pages through every eligible place, best first.
         let extras = ranker.rank(candidates: candidates, places: details, limit: .max).filter { !shown.contains($0.placeId) }
-        pages = picks.isEmpty ? [] : [picks] + extras.chunked(into: 3)
+        pages = picks.isEmpty ? [] : [picks] + extras.chunked(into: TonightRanker.resultCount)
         pageIndex = 0
         canShowMore = pages.count > 1
         let later = picks.isEmpty ? ranker.openingLater(candidates: candidates, places: details) : []
@@ -252,7 +252,7 @@ final class TonightViewModel: ObservableObject {
 
     // MARK: - Group pick
 
-    /// Creates a group pick from the current 3 picks, opens the share sheet with the link, and shows the live vote.
+    /// Creates a group pick from the current picks, opens the share sheet with the link, and shows the live vote.
     /// Falls back to sharing the places as plain links if group picks are not available on the server yet.
     func startGroupPick() async {
         let picks = self.picks

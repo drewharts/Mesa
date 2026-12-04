@@ -1,0 +1,3 @@
+- Place pages are a single scroll: photos sit right under the hours, Write a Review is under videos, and posts are at the bottom.
+- The back arrow lines up with the place name instead of sitting on its own row.
+- Photos now load when you open a place from Explore, a list, or Tonight, not only from the map.

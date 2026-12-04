@@ -28,11 +28,16 @@ struct ModernPhotoGallery: View {
 
     // Configuration
     private let heroImageHeight: CGFloat = 280
-    private let gridSpacing: CGFloat = 8
-    private let cornerRadius: CGFloat = 12
+    private let gridSpacing: CGFloat = ModernPhotoGallery.tileSpacing
+    private let cornerRadius: CGFloat = ModernPhotoGallery.tileCornerRadius
     /// Horizontal-row tile size: shorter than the 280pt hero so photos fit under the hours pill.
-    private let stripHeight: CGFloat = 200
-    private let stripTileWidth: CGFloat = 250
+    /// Shared with `PlacePhotosView`'s loading skeleton so photos replace it with no layout jump.
+    static let stripHeight: CGFloat = 200
+    static let stripTileWidth: CGFloat = 250
+    static let tileSpacing: CGFloat = 8
+    static let tileCornerRadius: CGFloat = 12
+    private var stripHeight: CGFloat { Self.stripHeight }
+    private var stripTileWidth: CGFloat { Self.stripTileWidth }
 
     // Computed property to create staggered layout items
     private var staggeredLayoutItems: [StaggeredItem] {
@@ -186,8 +191,6 @@ struct ModernPhotoGallery: View {
 
                 loadingIndicator
             }
-
-            refreshIndicator
         }
     }
 
@@ -229,7 +232,6 @@ struct ModernPhotoGallery: View {
         }
         .frame(height: stripHeight)
         .accessibilityIdentifier("place.detail.photos")
-        .overlay(alignment: .bottom) { refreshIndicator }
     }
 
     // MARK: - Hero Image View
@@ -358,26 +360,6 @@ struct ModernPhotoGallery: View {
                     .padding(.vertical, 20)
                 Spacer()
             }
-        }
-    }
-
-    // MARK: - Refresh Indicator
-
-    @ViewBuilder
-    private var refreshIndicator: some View {
-        if photosViewModel.isRefreshingImages {
-            HStack(spacing: 6) {
-                ProgressView()
-                    .scaleEffect(0.8)
-                Text("Refreshing photos...")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial)
-            .cornerRadius(8)
-            .padding(.bottom, 8)
         }
     }
 }

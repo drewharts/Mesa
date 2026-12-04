@@ -250,7 +250,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **ViewModels/services:** loc/Services/AppTabRouter.swift (selected tab, visitedTabs, returnTab, handOffToMap/restoreReturnTab), loc/ViewModels/MainTabViewModel.swift, loc/ViewModels/TabSheetViewModel.swift, loc/ViewModels/ProfileTabIconViewModel.swift (profile-photo tab icon, ring when selected; falls back to person.crop.circle until photo cached)
 - **Accessibility identifiers:** `tab.map` (loc/Views/SharedComponents/AppTabBar.swift:38)
 - **Backend / Supabase:** none directly (profile photo via ProfilePhotoCache)
-- **Known caveats:** Tab IDs are built by interpolation (`tab.\(title.lowercased())`) giving tab.map, tab.explore, tab.trips, tab.profile. Selecting Map hides any tab sheet. Tab sheet content is created on first visit and kept alive. Explore sheet can be dragged between medium/large detents or dismissed (returns to Map). Profile tab layer only exists after first visit. Map sheets requested while another tab is selected switch to Map first (400 ms delay in PresentationService.presentOnMapTab).
+- **Known caveats:** Tab IDs are built by interpolation (`tab.\(title.lowercased())`) giving tab.map, tab.explore, tab.trips, tab.profile. Selecting Map hides any tab sheet. Tab sheet content is created on first visit and kept alive. Explore opens at the root detent (about 60% of the screen), Trips at large; the sheet can be dragged between medium (about 45%), root and large (about 92%) or dismissed (returns to Map). See TabSheetDetent / SheetHeights. Profile tab layer only exists after first visit. Map sheets requested while another tab is selected switch to Map first (400 ms delay in PresentationService.presentOnMapTab).
 
 ### Map (base layer)
 - **Purpose:** Google Maps (GMSMapView) showing the user's, friends' and community places as pins with clustering; tap pins to open place detail.
@@ -361,13 +361,13 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Known caveats:** Share is disabled until canSubmit; voice needs mic + speech permission. SharePostButtonView (PostReviewButtonView.swift) appears unused.
 
 ### Tonight
-- **Purpose:** "Where should we go?" - 3 instant picks from your and friends' saves (vibe chips, More options), one-tap "Ask the group" live vote, Plan for later, list of your group picks.
-- **How to reach it:** Tab bar -> Explore -> "Tonight" shortcut card; also push notification tap with no pick id (AppSheetType.tonight via NotificationManager.pendingSheet).
-- **Main views/files:** loc/Views/Tonight/TonightSheet.swift, TonightPickCard.swift, TonightVibeChipRow.swift, PlanGroupPickView.swift, GroupPickSheet.swift (+ Invite/Result/Vote/Rank/AddPlace views), PlacePeekSheet.swift
+- **Purpose:** "Where should we go?" - instant picks (TonightRanker.resultCount) from your and friends' saves (vibe chips, More options), one-tap "Ask the group" live vote, Plan for later, list of your group picks.
+- **How to reach it:** Tab bar -> Explore -> "Tonight" shortcut card (the Explore sheet's content swaps to the picks via ExploreDestination.tonight; Tonight and the place page of a tapped pick rest the sheet at medium so the map shows the pin; back pops and restores); also push notification tap with no pick id (AppSheetType.tonight via NotificationManager.pendingSheet).
+- **Main views/files:** loc/Views/Explore/ExploreTonightDestinationView.swift (Explore host), loc/Views/Tonight/TonightPicksView.swift (shared picks content), TonightSheet.swift (notification-opened sheet), TonightPickCard.swift, TonightVibeChipRow.swift, PlanGroupPickView.swift, GroupPickSheet.swift (+ Invite/Result/Vote/Rank/AddPlace views), PlacePeekSheet.swift
 - **ViewModels/services:** loc/ViewModels/Tonight/TonightViewModel.swift, GroupPickViewModel.swift; loc/Services/Tonight/TonightService.swift, GroupPickService
-- **Accessibility identifiers:** `tonight.planLater` (loc/Views/Tonight/TonightSheet.swift:189); `tonight.askGroup` (loc/Views/Tonight/TonightSheet.swift:212)
+- **Accessibility identifiers:** `tonight.pick` (loc/Views/Tonight/TonightPickCard.swift:55); `tonight.planLater` (loc/Views/Tonight/TonightPicksView.swift:150); `tonight.askGroup` (loc/Views/Tonight/TonightPicksView.swift:173)
 - **Backend / Supabase:** RPCs get_tonight_candidates, create_group_pick, get_group_pick, vote_group_pick, rank_group_pick, create_planned_group_pick, get_planned_group_pick; tables following, users, place_lists
-- **Known caveats:** Needs location and friends' saves for good results (empty/"opening later" states otherwise). Explore shortcut presents it through ExploreShortcutSheetView, MainView.tonightSheet is the notification path. Group pick links open via DeepLinkManager.pendingGroupPick.
+- **Known caveats:** Needs location and friends' saves for good results (empty/"opening later" states otherwise). Explore pushes it onto its own stack (no second sheet); MainView.tonightSheet (TonightSheet) is still a system sheet for the notification path. "Plan for later" and group picks still open as sheets. Group pick links open via DeepLinkManager.pendingGroupPick.
 
 ### Fresh finds
 - **Purpose:** Swipeable card stack of recently imported (TikTok/Instagram) places; heart saves a favorite, X skips, info peeks.
@@ -416,7 +416,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **ViewModels/services:** loc/ViewModels/Explore/ExploreTabViewModel.swift, ExploreNavigationViewModel.swift, ExplorePeopleViewModel.swift, ExploreListRanker.swift; loc/Services/ExploreListsService.swift, ExploreDiskCache.swift (stale-while-revalidate, ExploreCacheVersion.coverCacheVersion), CoverPhotoStore.swift, ListCoverImageResolver.swift
 - **Accessibility identifiers:** `explore.shortcut` (loc/Views/Explore/ExploreShortcutCard.swift:45) `explore.featured` (loc/Views/Explore/ExploreFeaturedCard.swift:55) `explore.list` (loc/Views/Explore/ExploreListCard.swift:27) `explore.city` (loc/Views/Explore/ExploreCityCard.swift:33); `explore.retry` (loc/Views/Explore/ExploreTabView.swift:194)
 - **Backend / Supabase:** tables place_lists, place_list_items, users (ExploreListsService); no Mesa-backend route. People section uses RecommendedUsers/user services (not traced).
-- **Known caveats:** Own NavigationStack (ExploreDestination values: list, place, city, profile); map shows pins while a list is pushed. "Popular" is client-ranked (no counts from backend). Needs a signed-in user to load. Shortcut cards share one ID (distinguish by label). Shortcuts open sheets: Tonight, Fresh finds.
+- **Known caveats:** Own NavigationStack (ExploreDestination values: list, place, city, profile, tonight); map shows pins while a list is pushed; the sheet rests at medium while a list, Tonight or a place page is on top (ExploreNavigationViewModel.needsLoweredSheet) and at the root detent (about 60% of the screen) at the Explore root. "Popular" is client-ranked (no counts from backend). Needs a signed-in user to load. Shortcut cards share one ID (distinguish by label). Shortcuts open sheets: Tonight, Fresh finds.
 
 ### Featured list card (with Find a table)
 - **Purpose:** Hero card(s) at top of Explore that open a hard-coded featured list, optionally straight into Find a table.
@@ -525,6 +525,15 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Accessibility identifiers:** none (outside assigned files)
 - **Backend / Supabase:** `GET /places/<place_id>/reservation` (routes/reservations.py, cached 30 days)
 - **Known caveats:** Only shows when a link exists.
+
+### Place reservation times (inline)
+- **Purpose:** On place detail, a place with a Resy or OpenTable link shows tonight's times for 2 people automatically; a party-size menu (1-8) and a day menu (next 14 days) re-fetch in place; tapping a time opens the provider's booking page (nothing is booked in the app).
+- **How to reach it:** Place detail, About tab, below the Reserve / Menu / Website / Call row
+- **Main views/files:** loc/Views/PlaceDetailViews/PlaceTimesSection.swift (placed by AboutTabContent.swift)
+- **ViewModels/services:** loc/ViewModels/PlaceTimes/PlaceTimesViewModel.swift; loc/Services/PlaceTimes/PlaceTimesService.swift, PlaceTimesStore.swift (5 min cache, 30 s failure memory, in-flight de-dup); loc/Models/PlaceTimes/*
+- **Accessibility identifiers:** `place.times` (section), `place.times.party`, `place.times.date`, `place.times.slot`, `place.times.loading`, `place.times.retry`, `place.times.tomorrow` (loc/Views/PlaceDetailViews/PlaceTimesSection.swift)
+- **Backend / Supabase:** `POST /places/<place_id>/availability` (Mesa-backend branch feature/place-availability, not deployed); needs `GET /places/<place_id>/reservation` to report provider resy/opentable first
+- **Known caveats:** Hidden when the place's reservation provider is not Resy/OpenTable, and for the whole session when the backend answers 404/405/501. Loading is shimmer chips, no text. If all of tonight's times have started it says so and offers See tomorrow.
 
 ### Save to list (save-to sheet) and Saved banner
 - **Purpose:** Add a place to a list or trip; confirmation banner "Added to {City}" with change action.
@@ -892,6 +901,8 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `place.detail.share` | `loc/Views/PlaceDetailViews/PlaceDetailTabsView.swift:233` | Share button (non-custom places) | place-detail |
 | `place.detail.writeReview` | `loc/Views/PlaceDetailViews/AboutTabContent.swift` | Write a Review button (under Videos) | place-detail |
 | `place.detail.photos` | `loc/Views/PlaceDetailViews/ModernPhotoGallery.swift` | Horizontal place-photo row | place-detail |
+| `place.detail.photos.loading` | `loc/Views/PlaceDetailViews/PlacePhotosView.swift` | Text-free shimmer skeleton while place photos load | place-detail |
+| `place.post.mediaLoading` | `loc/Views/PlaceDetailViews/PlacePostView.swift` | Text-free shimmer skeleton while a review post's media loads | place-detail |
 | `post.create.cancel` | `loc/Views/PlaceReviews/CreatePostView.swift:74` | Create post Cancel | create-post |
 | `post.create.share` | `loc/Views/PlaceReviews/CreatePostView.swift:85` | Create post Share | create-post |
 | `post.create.text` | `loc/Views/PlaceReviews/CreatePostView.swift:355` | Post text editor | create-post |
@@ -907,8 +918,9 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `settings.menu` | `loc/Views/MyProfileViews/AccountMenuView.swift:103` | Gear icon menu trigger | account-menu |
 | `settings.signOut` | `loc/Views/MyProfileViews/AccountMenuView.swift:85` | Log Out menu item | account-menu |
 | `tab.map` | `loc/Views/SharedComponents/AppTabBar.swift:38` | Map tab button (id built as tab.<lowercased title>; also tab.explore, tab.trips, tab.profile) | tab-bar |
-| `tonight.askGroup` | `loc/Views/Tonight/TonightSheet.swift:212` | Ask the group button | tonight |
-| `tonight.planLater` | `loc/Views/Tonight/TonightSheet.swift:189` | Plan for later button | tonight |
+| `tonight.askGroup` | `loc/Views/Tonight/TonightPicksView.swift:173` | Ask the group button | tonight |
+| `tonight.pick` | `loc/Views/Tonight/TonightPickCard.swift:55` | A Tonight pick card | tonight |
+| `tonight.planLater` | `loc/Views/Tonight/TonightPicksView.swift:150` | Plan for later button | tonight |
 | `trip.close` | `loc/Views/Trips/TripsListView.swift:64` | Close button (only when list presented modally) | trips-list |
 | `trip.create.cancel` | `loc/Views/Trips/CreateTripView.swift:48` | Cancel on name step of wizard | create-trip |
 | `trip.create.name` | `loc/Views/Trips/TripNameStepView.swift:38` | Trip name text field | create-trip |

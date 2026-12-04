@@ -9,6 +9,9 @@ import SwiftUI
 
 /// Builds the screen pushed onto the Explore sheet's stack.
 struct ExploreDestinationView: View {
+    @EnvironmentObject private var userSession: UserSession
+    @EnvironmentObject private var locationManager: LocationManager
+
     let destination: ExploreDestination
     let onListTap: (ExploreList) -> Void
     let onPlaceTap: (String) -> Void
@@ -24,6 +27,14 @@ struct ExploreDestinationView: View {
     @ViewBuilder
     private var screen: some View {
         switch destination {
+        case .tonight:
+            ExploreTonightDestinationView(
+                userSession: userSession,
+                locationManager: locationManager,
+                onOpenPlace: onPlaceTap,
+                onHeader: onHeader,
+                onBack: onBack
+            )
         case .city(let city):
             ExploreCityListsView(city: city, onListTap: onListTap)
                 .onAppear { onHeader(TabSheetHeader(id: "city-\(city.id)", title: city.name, creator: nil, detail: nil, onBack: onBack, onShare: nil)) }
@@ -33,7 +44,7 @@ struct ExploreDestinationView: View {
             ExplorePlaceDestinationView(placeId: placeId, onHeader: onHeader, onBack: onBack)
                 .id(placeId)
         case .user(let profile):
-            ExploreUserProfileDestinationView(profile: profile, onHeader: onHeader, onBack: onBack)
+            ExploreUserProfileDestinationView(profile: profile, onListTap: onListTap, onHeader: onHeader, onBack: onBack)
         }
     }
 }

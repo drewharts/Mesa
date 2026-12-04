@@ -99,6 +99,38 @@ final class TonightRankerTests: XCTestCase {
         XCTAssertEqual(picks.map(\.place.name), ["Cafe"])
     }
 
+    private func dinnerPlaces(_ n: Int, startingAt dLat: Double = 0.002, step: Double = 0.001) -> [DetailPlace] {
+        (0..<n).map { place(name: "Dinner \($0)", categories: ["Italian restaurant"], dLat: dLat + Double($0) * step) }
+    }
+
+    func testShowsUpToFivePicksWithNoDuplicates() {
+        let picks = rank(.dinner, dinnerPlaces(8))
+        XCTAssertEqual(TonightRanker.resultCount, 5)
+        XCTAssertEqual(picks.count, 5)
+        XCTAssertEqual(Set(picks.map(\.placeId)).count, 5)
+        XCTAssertEqual(picks.map(\.place.name), ["Dinner 0", "Dinner 1", "Dinner 2", "Dinner 3", "Dinner 4"])
+    }
+
+    func testFewerThanFiveQualifyReturnsOnlyThose() {
+        let shop = place(name: "Suede", categories: ["clothing_store", "store"], dLat: 0.0005)
+        let bar = place(name: "Bar", categories: ["Cocktail bar"], dLat: 0.0005)
+        let picks = rank(.dinner, dinnerPlaces(4) + [shop, bar])
+        XCTAssertEqual(picks.map(\.place.name), ["Dinner 0", "Dinner 1", "Dinner 2", "Dinner 3"])
+    }
+
+    func testFourthAndFifthPickNeverWidenTheRadius() {
+        let near = dinnerPlaces(3)
+        let mid = place(name: "Mid", categories: ["Taco restaurant"], dLat: 0.1)   // ~11 km
+        let all = near + [mid]
+        let map = Dictionary(uniqueKeysWithValues: all.map { ($0.id.uuidString.lowercased(), $0) })
+        let candidates = all.map { TonightCandidate(placeId: $0.id.uuidString.lowercased(), saverIds: ["me"]) }
+        let picks = ranker(.dinner).rank(candidates: candidates, places: map, widenUntil: TonightRanker.minNearby)
+        XCTAssertEqual(picks.map(\.place.name), ["Dinner 0", "Dinner 1", "Dinner 2"])
+        // The wider ranking used for "More options" still reaches it.
+        let extras = ranker(.dinner).rank(candidates: candidates, places: map, limit: .max)
+        XCTAssertEqual(extras.count, 4)
+    }
+
     func testRadiusWidensWhenNearbyIsThin() {
         let near = place(name: "Near", categories: ["Sandwich shop"], dLat: 0.005)   // ~0.5 km
         let mid = place(name: "Mid", categories: ["Taco restaurant"], dLat: 0.1)      // ~11 km

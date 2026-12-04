@@ -91,15 +91,19 @@ final class ExploreListDetailViewModel: ObservableObject {
     // MARK: - Loading
 
     /// Loads the list's places once, then frames the map on their pins.
+    /// The reservable lookup is published as soon as it returns, not after places finish loading,
+    /// so the "Find a table" header button is not blocked on the places fetch.
     func load() async {
         guard !hasLoaded else { return }
         hasLoaded = true
-        async let reservable = ExploreListsService.shared.listHasReservablePlaces(listId: list.id)
+        let listId = list.id
+        Task { [weak self] in
+            self?.hasReservablePlaces = await ExploreListsService.shared.listHasReservablePlaces(listId: listId) ?? true
+        }
         async let saves: Void = savedLists.refreshIfNeeded()
         await popup.loadPlacesIfNeeded()
         sheet.fitToPlaces(places)
         placeMeta.prefetchCities(for: places)
-        hasReservablePlaces = await reservable ?? true
         await saves
     }
 

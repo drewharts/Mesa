@@ -15,6 +15,8 @@ struct ExternalUserProfileViewWrapper: View {
     let pendingListId: String?
     /// Inline back on the avatar row (Explore / tab sheet). Nil keeps the system navigation bar.
     let onBack: (() -> Void)?
+    /// When set, a list tap is handed to the Explore sheet instead of presenting a nested list sheet.
+    let onListTap: ((LightweightPlaceList) -> Void)?
 
     @StateObject private var viewModel: ExternalUserProfileViewModel
     @EnvironmentObject var profileVM: ProfileViewModel
@@ -31,15 +33,17 @@ struct ExternalUserProfileViewWrapper: View {
     ///   - user: The user profile data to display
     ///   - pendingListId: Optional list ID to auto-open (for deep link navigation)
     ///   - onBack: Optional back action used when the page draws its own chevron (Explore)
-    init(user: ProfileData, pendingListId: String? = nil, onBack: (() -> Void)? = nil) {
+    ///   - onListTap: Optional handler that opens a list in the Explore sheet (pins on the map)
+    init(user: ProfileData, pendingListId: String? = nil, onBack: (() -> Void)? = nil, onListTap: ((LightweightPlaceList) -> Void)? = nil) {
         self.user = user
         self.pendingListId = pendingListId
         self.onBack = onBack
+        self.onListTap = onListTap
         self._viewModel = StateObject(wrappedValue: ExternalUserProfileViewModel(user: user, pendingListId: pendingListId))
     }
 
     var body: some View {
-        ExternalUserProfileContentView(viewModel: viewModel, onBack: onBack)
+        ExternalUserProfileContentView(viewModel: viewModel, onBack: onBack, onListTap: onListTap)
             .environmentObject(profileVM)
             .environmentObject(detailPlaceVM)
             .environmentObject(userSession)
