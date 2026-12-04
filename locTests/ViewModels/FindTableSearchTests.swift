@@ -25,16 +25,21 @@ private final class ScriptedAvailabilityService: TableAvailabilityFetching, @unc
     var outcomes: [String: [Result<TableAvailabilityResponse, TableAvailabilityError>]] = [:]
     var defaultSuccessChecked: Int? = nil
 
-    func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
-        let ids = request.placeIds ?? []
+    /// Sync so NSLock is not used from an async context (Swift 6).
+    private func nextOutcome(ids: [String]) -> Result<TableAvailabilityResponse, TableAvailabilityError>? {
         lock.lock()
+        defer { lock.unlock() }
         _calls.append(Call(placeIds: ids))
         let key = ids.first ?? ""
         var remaining = outcomes[key] ?? []
         let next = remaining.isEmpty ? nil : remaining.removeFirst()
         outcomes[key] = remaining
-        lock.unlock()
-        if let next {
+        return next
+    }
+
+    func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
+        let ids = request.placeIds ?? []
+        if let next = nextOutcome(ids: ids) {
             return try next.get()
         }
         let checked = defaultSuccessChecked ?? ids.count
@@ -178,8 +183,12 @@ private final class HangingAvailabilityService: TableAvailabilityFetching, @unch
         set { lock.lock(); released = newValue; lock.unlock() }
     }
 
-    func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
+    private func markStarted() {
         lock.lock(); started = true; lock.unlock()
+    }
+
+    func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
+        markStarted()
         while !allow && !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
