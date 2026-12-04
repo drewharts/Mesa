@@ -18,8 +18,6 @@ enum ImageURLSizer {
         let pixels = bucket(for: maxPixel)
         let host = url.host?.lowercased() ?? ""
         if host.hasSuffix("googleusercontent.com") { return googleCDN(url, pixels: pixels) }
-        if host == "maps.googleapis.com", url.path.contains("/place/photo") { return placesLegacy(url, pixels: pixels) }
-        if host == "places.googleapis.com", url.path.hasSuffix("/media") { return placesNew(url, pixels: pixels) }
         if host.hasSuffix("supabase.co"), url.path.contains("/storage/v1/object/public/") { return storageRender(url, pixels: pixels) }
         return url
     }
@@ -41,16 +39,6 @@ enum ImageURLSizer {
         return URL(string: "\(base)=s\(pixels)") ?? url
     }
 
-    /// Legacy Places photo links take `maxwidth` (and optionally `maxheight`); only the width is capped.
-    private static func placesLegacy(_ url: URL, pixels: Int) -> URL {
-        replacingQuery(of: url, remove: ["maxwidth", "maxheight"], add: [URLQueryItem(name: "maxwidth", value: String(pixels))])
-    }
-
-    /// Places API (New) media links take `maxWidthPx` / `maxHeightPx`.
-    private static func placesNew(_ url: URL, pixels: Int) -> URL {
-        replacingQuery(of: url, remove: ["maxwidthpx", "maxheightpx"], add: [URLQueryItem(name: "maxWidthPx", value: String(pixels))])
-    }
-
     /// Public Supabase storage objects become render/image transforms (width + quality) unless transforms were rejected before.
     private static func storageRender(_ url: URL, pixels: Int) -> URL {
         guard !UserDefaults.standard.bool(forKey: transformsDisabledKey),
@@ -68,14 +56,5 @@ enum ImageURLSizer {
     /// Smallest bucket that covers the requested size.
     private static func bucket(for maxPixel: CGFloat) -> Int {
         buckets.first { CGFloat($0) >= maxPixel } ?? buckets[buckets.count - 1]
-    }
-
-    /// Returns the URL with the named query items (case-insensitive) swapped for the new ones.
-    private static func replacingQuery(of url: URL, remove names: Set<String>, add: [URLQueryItem]) -> URL {
-        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-        var items = parts.queryItems ?? []
-        items.removeAll { names.contains($0.name.lowercased()) }
-        parts.queryItems = items + add
-        return parts.url ?? url
     }
 }
