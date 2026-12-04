@@ -92,7 +92,8 @@ final class FindTableSearchTests: XCTestCase {
             return
         }
         XCTAssertEqual(results.failedChunks, 0)
-        XCTAssertEqual(await service.calls.count, 2)
+        let callCount = await service.calls.count
+        XCTAssertEqual(callCount, 2)
     }
 
     // MARK: - 458-place list
@@ -156,7 +157,8 @@ final class FindTableSearchTests: XCTestCase {
         while !(await hanging.hasStarted), Date() < deadline {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
-        XCTAssertTrue(await hanging.hasStarted)
+        let started = await hanging.hasStarted
+        XCTAssertTrue(started)
         XCTAssertTrue(viewModel.showsSearchShimmer)
         XCTAssertNil(viewModel.resultsSummary, "no checking/checked sentence while the search is running")
         await hanging.release()
