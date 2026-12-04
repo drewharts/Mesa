@@ -2,3 +2,4 @@
 - Tapping a Tonight pick opens its place page in the same sheet, with the map above it.
 - Place photos show a clean loading skeleton instead of loading text.
 - Explore opens lower, sheets open lower, and reservation times now show on place detail.
+- Find a table opens right away, and searching for a person opens their profile in the Explore sheet so tapping a list pins its places on the map.
