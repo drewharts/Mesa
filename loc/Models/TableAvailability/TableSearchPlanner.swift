@@ -19,8 +19,8 @@ struct TableSearchScope: Equatable {
 }
 
 enum TableSearchPlanner {
-    /// Places per request.
-    static let chunkSize = 10
+    /// Places per request. Matches backend MAX_PLACES on POST /lists/<id>/availability.
+    static let chunkSize = 150
     /// Requests in flight at once.
     static let maxConcurrentChunks = 3
 

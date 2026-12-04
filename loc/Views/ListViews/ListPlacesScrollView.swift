@@ -93,10 +93,10 @@ struct ListPlacesScrollView: View {
     /// The table-search status line (checking / results summary) with its way back to the full list.
     @ViewBuilder
     private var findTableStatusBar: some View {
-        if findTableVM.isLoading {
-            FindTableStatusBar(text: findTableVM.loadingText, isLoading: true, onExit: { findTableVM.exit() })
+        if findTableVM.showsSearchShimmer {
+            FindTableStatusBar(isShimmering: true, onExit: { findTableVM.exit() })
         } else if let summary = findTableVM.resultsSummary {
-            FindTableStatusBar(text: summary, isLoading: false, progress: findTableVM.progress, onExit: { findTableVM.exit() })
+            FindTableStatusBar(text: summary, onExit: { findTableVM.exit() })
         }
     }
 

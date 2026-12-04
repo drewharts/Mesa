@@ -2,3 +2,4 @@
 - Tapping a Tonight pick opens its place page in the same sheet, with the map above it.
 - Place photos show a clean loading skeleton instead of loading text.
 - Explore opens lower, sheets open lower, and reservation times now show on place detail.
+- Find a table checks every place in a large list, and says so if some could not be checked.

@@ -22,16 +22,27 @@ final class TableSearchPlannerTests: XCTestCase {
 
     // MARK: - Chunking
 
-    func testChunksSplitIntoTens() {
+    func testChunksMatchBackendMaxPlaces() {
+        XCTAssertEqual(TableSearchPlanner.chunkSize, 150)
+        XCTAssertLessThanOrEqual(TableSearchPlanner.chunkSize, 150)
         let chunks = TableSearchPlanner.chunks(ids(23))
-        XCTAssertEqual(chunks.map(\.count), [10, 10, 3])
+        XCTAssertEqual(chunks.map(\.count), [23])
         XCTAssertEqual(chunks.flatMap { $0 }, ids(23))
     }
 
     func testChunksExactMultipleAndEmpty() {
-        XCTAssertEqual(TableSearchPlanner.chunks(ids(20)).count, 2)
+        XCTAssertEqual(TableSearchPlanner.chunks(ids(300)).map(\.count), [150, 150])
         XCTAssertTrue(TableSearchPlanner.chunks([]).isEmpty)
         XCTAssertTrue(TableSearchPlanner.chunks(ids(3), size: 0).isEmpty)
+    }
+
+    /// A 458-place city list must fit in few enough requests to stay under the backend's 6/min cap.
+    func testNewYorkListFitsUnderRateLimit() {
+        let chunks = TableSearchPlanner.chunks(ids(458))
+        XCTAssertEqual(chunks.map(\.count), [150, 150, 150, 8])
+        XCTAssertEqual(chunks.flatMap { $0 }.count, 458)
+        XCTAssertLessThanOrEqual(chunks.count, TableSearchRetry.requestsPerMinute)
+        XCTAssertTrue(chunks.allSatisfy { $0.count <= 150 })
     }
 
     // MARK: - Scope
