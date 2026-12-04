@@ -520,7 +520,7 @@ class SupabasePostService: ObservableObject {
     }
     
     /// Parses external video data from the database into ExternalVideo objects.
-    /// The database returns basic info; full metadata is fetched on-demand via ExternalMetadataCache.
+    /// Uses thumbnail_url when get_place_tiktoks returns it; otherwise the tile refreshes or shows a playable placeholder.
     private func parseExternalVideoData(_ videoData: [[String: Any]]) -> [ExternalVideo] {
         return videoData.compactMap { dict -> ExternalVideo? in
             guard let videoUrl = dict["url"] as? String, !videoUrl.isEmpty else {
@@ -548,7 +548,7 @@ class SupabasePostService: ObservableObject {
                 title: nil,
                 caption: nil,
                 embedHTML: "",
-                thumbnailURL: "", // Fetched on-demand via ExternalMetadataCache
+                thumbnailURL: VideoThumbnailURL.resolvedString(dict["thumbnail_url"] as? String),
 
                 author: author,
                 hashtags: [],
