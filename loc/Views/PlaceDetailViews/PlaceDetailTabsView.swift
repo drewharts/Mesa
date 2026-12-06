@@ -22,6 +22,7 @@ struct PlaceDetailTabsView: View {
     @EnvironmentObject var userSession: UserSession
     @EnvironmentObject var detailPlaceViewModel: DetailPlaceViewModel
     @Environment(\.tabSheetDragController) private var tabSheetDrag
+    @Environment(\.placeSheetDetentController) private var placeSheetDetent
 
     @Binding var showNoPhoneNumberAlert: Bool
     let onPhotoTapped: ([String], Int) -> Void  // URLs instead of UIImages
@@ -68,6 +69,7 @@ struct PlaceDetailTabsView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("place.detail.header")
             .modifier(TabSheetHeaderDragModifier(controller: tabSheetDrag))
+            .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {

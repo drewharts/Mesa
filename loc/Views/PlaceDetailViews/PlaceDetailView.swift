@@ -38,13 +38,12 @@ struct PlaceDetailView: View {
     var body: some View { analyticsBody.analyticsScreen("Place") }
 
     @ViewBuilder private var analyticsBody: some View {
-        NavigationView {
-            ZStack {
-                mainContent
-                photoGalleryOverlay
-            }
-            .navigationBarHidden(true)
+        ZStack {
+            mainContent
+            photoGalleryOverlay
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("place.detail")
     }
 
