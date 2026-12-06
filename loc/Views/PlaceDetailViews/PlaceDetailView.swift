@@ -67,6 +67,8 @@ struct PlaceDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(.systemBackground))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("place.detail")
         .ignoresSafeArea(edges: [.bottom, .horizontal])
         .onAppear(perform: handleAppear)
         .alert(isPresented: $showNoPhoneNumberAlert) {
