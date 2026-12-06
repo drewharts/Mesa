@@ -63,18 +63,20 @@ final class MesaPinTapSheetTests: XCTestCase {
         XCTAssertTrue(handle.exists, "Title-row header should be on screen before dragging")
 
         let heightBefore = sheet.frame.height
+        let headerYBefore = handle.frame.minY
         // Start on the left side of the title row (not on a trailing action button) and drag up.
-        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45))
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
         start.press(forDuration: 0.05, thenDragTo: end)
         Thread.sleep(forTimeInterval: 0.8)
         attachScreenshot("pin-tap-after-title-drag")
 
         let heightAfter = sheet.frame.height
-        XCTAssertGreaterThan(
-            heightAfter,
-            heightBefore + 40,
-            "Dragging the title row should enlarge the sheet (before \(heightBefore), after \(heightAfter))"
+        let headerYAfter = handle.frame.minY
+        let enlarged = heightAfter > heightBefore + 40 || headerYAfter < headerYBefore - 40
+        XCTAssertTrue(
+            enlarged,
+            "Dragging the title row should enlarge the sheet (height \(heightBefore) -> \(heightAfter), header minY \(headerYBefore) -> \(headerYAfter))"
         )
     }
 

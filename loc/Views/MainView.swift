@@ -337,6 +337,9 @@ struct MainView: View {
             .environmentObject(detailPlaceViewModel)
             .environmentObject(serviceContainer)
             .environmentObject(dataManager)
+            .environment(\.placeSheetDetentController, PlaceSheetDetentController(
+                set: { placeDetailDetent = $0.presentationDetent }
+            ))
             .presentationDetents(
                 PlaceDetailSheetDetent.allPresentationDetents,
                 selection: $placeDetailDetent

@@ -12,6 +12,8 @@ import SwiftUI
 struct PlaceDetailContentSkeleton: View {
     var title: String? = nil
     var onBack: (() -> Void)? = nil
+    @Environment(\.tabSheetDragController) private var tabSheetDrag
+    @Environment(\.placeSheetDetentController) private var placeSheetDetent
 
     var body: some View {
         VStack(spacing: 0) {
@@ -86,6 +88,8 @@ struct PlaceDetailContentSkeleton: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("place.detail.header")
+        .modifier(TabSheetHeaderDragModifier(controller: tabSheetDrag))
+        .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
     }
 
     private var infoPlaceholder: some View {
