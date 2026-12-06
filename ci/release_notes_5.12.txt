@@ -1,0 +1,2 @@
+- Dragging the restaurant name at the top of a place sheet now changes the sheet height instead of scrolling the page
+- Tapping a map pin opens the place sheet at a small peek and keeps that height while it loads
