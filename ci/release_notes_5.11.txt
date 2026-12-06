@@ -1,2 +1,3 @@
-- Place photos no longer load from Google's billed photo URLs, and they cache on disk so they open faster next time.
-- Find a table checks every place in a large list, and says so if some could not be checked.
+- Find a table now finishes searching large lists, pacing requests and telling you if some places could not be checked.
+- Video tiles no longer show "Failed to load": they show a thumbnail or a play icon and always stay tappable.
+- Place photos load faster and use less data with a larger image cache.
