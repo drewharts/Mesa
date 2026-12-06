@@ -2,9 +2,9 @@
 //  PlaceDetailContentSkeleton.swift
 //  loc
 //
-//  Loading layout that mirrors PlaceDetailTabsView: a fixed title row above a
-//  scrolling info / photo / about placeholder, so the sheet does not reflow
-//  when the real content arrives.
+//  Loading layout that mirrors PlaceDetailTabsView: a ScrollView with the title
+//  row in a top safeAreaInset, so the peek shows the header (same structure as
+//  the loaded page) and the sheet does not reflow when content arrives.
 //
 
 import SwiftUI
@@ -16,17 +16,17 @@ struct PlaceDetailContentSkeleton: View {
     @Environment(\.placeSheetDetentController) private var placeSheetDetent
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
-                    infoPlaceholder
-                    photoStripPlaceholder
-                    aboutPlaceholder
-                }
-                .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
-                .padding(.top, 5)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 5) {
+                infoPlaceholder
+                photoStripPlaceholder
+                aboutPlaceholder
             }
+            .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+            .padding(.top, 5)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationBarTitleDisplayMode(.inline)

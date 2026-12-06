@@ -42,8 +42,18 @@ final class MesaPinTapSheetTests: XCTestCase {
         }
         XCTAssertTrue(appeared, "Place detail sheet did not appear (no place.detail.title or place.detail)")
 
+        // The title can exist off-screen when the header is laid out above the peek.
+        // Fail immediately (and keep the first frame) if it is not actually in the sheet.
+        attachScreenshot("pin-tap-t0000ms")
+        let titleFrame = placeTitle().frame
+        XCTAssertGreaterThan(
+            titleFrame.minY,
+            app.frame.height * 0.5,
+            "Title should be visible in the peek from the first frame (title \(titleFrame), screen \(app.frame))"
+        )
+        XCTAssertTrue(placeTitle().isHittable, "Title should be hittable in the peek from the first frame")
+
         let delays: [(String, TimeInterval)] = [
-            ("pin-tap-t0000ms", 0),
             ("pin-tap-t0300ms", 0.3),
             ("pin-tap-t0600ms", 0.3),
             ("pin-tap-t1000ms", 0.4),
