@@ -107,85 +107,13 @@ struct PlaceDetailView: View {
     /// Loading indicator shown when no place is selected yet. Same layout as the loaded
     /// place page so the sheet does not reflow when the place arrives.
     private var loadingView: some View {
-        placeContentSkeleton(title: nil)
+        PlaceDetailContentSkeleton(title: nil)
     }
 
     /// Loading view that reserves the same header, hours, and photo-strip space as
     /// `PlaceDetailTabsView`, so content crossfades in place instead of shoving down.
     private func placeLoadingView(place: DetailPlace) -> some View {
-        placeContentSkeleton(title: place.displayName)
-    }
-
-    /// Skeleton that mirrors `PlaceDetailTabsView`: title row, info/hours row, photo strip,
-    /// then info placeholders. No ABOUT/FEED tabs (that layout no longer exists).
-    private func placeContentSkeleton(title: String?) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .top, spacing: 8) {
-                    Group {
-                        if let title, !title.isEmpty {
-                            Text(title)
-                                .font(.largeTitle)
-                                .fontWeight(.bold)
-                                .foregroundColor(.black)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } else {
-                            SkeletonBlock(width: 180, height: 34, cornerRadius: 6)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Image(systemName: "bookmark")
-                        .font(.title3)
-                        .foregroundColor(.gray.opacity(0.4))
-                        .frame(width: 32, height: 32)
-                        .padding(.top, 2)
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.title3)
-                        .foregroundColor(.gray.opacity(0.4))
-                        .frame(width: 32, height: 32)
-                        .padding(.top, 2)
-                    Image(systemName: "note.text")
-                        .font(.title3)
-                        .foregroundColor(.gray.opacity(0.4))
-                        .frame(width: 32, height: 32)
-                        .padding(.top, 2)
-                }
-                .padding(.bottom, 3)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        SkeletonBlock(width: 80, height: 16, cornerRadius: 4)
-                        SkeletonBlock(width: 60, height: 16, cornerRadius: 4)
-                    }
-                    SkeletonBlock(width: 150, height: 24, cornerRadius: 12)
-                }
-                .padding(.bottom, 10)
-
-                HStack(spacing: 8) {
-                    SkeletonBlock(width: ModernPhotoGallery.stripTileWidth, height: ModernPhotoGallery.stripHeight, cornerRadius: 12)
-                    SkeletonBlock(width: ModernPhotoGallery.stripTileWidth, height: ModernPhotoGallery.stripHeight, cornerRadius: 12)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: ModernPhotoGallery.stripHeight)
-                .padding(.bottom, 12)
-
-                VStack(alignment: .leading, spacing: 12) {
-                    SkeletonBlock(width: 140, height: 18, cornerRadius: 4)
-                    SkeletonBlock(height: 72, cornerRadius: 4)
-                    HStack(spacing: 8) {
-                        SkeletonBlock(width: 150, height: 36, cornerRadius: 18)
-                        SkeletonBlock(width: 90, height: 36, cornerRadius: 18)
-                        SkeletonBlock(width: 70, height: 36, cornerRadius: 18)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
-        }
-        .navigationBarTitleDisplayMode(.inline)
+        PlaceDetailContentSkeleton(title: place.displayName)
     }
 
     /// The place detail tabs view with all callbacks configured.

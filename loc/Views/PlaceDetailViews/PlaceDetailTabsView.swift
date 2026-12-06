@@ -21,6 +21,7 @@ struct PlaceDetailTabsView: View {
     @EnvironmentObject var userProfileNavigationVM: UserProfileNavigationViewModel
     @EnvironmentObject var userSession: UserSession
     @EnvironmentObject var detailPlaceViewModel: DetailPlaceViewModel
+    @Environment(\.tabSheetDragController) private var tabSheetDrag
 
     @Binding var showNoPhoneNumberAlert: Bool
     let onPhotoTapped: ([String], Int) -> Void  // URLs instead of UIImages
@@ -50,36 +51,51 @@ struct PlaceDetailTabsView: View {
     @StateObject private var saveBanner = CitySaveBannerViewModel()
     
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 5) {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 headerRow
                 if let message = saveBanner.message {
                     quickSaveBannerView(message)
                 }
-                infoRow
-
-                PlacePhotosView(
-                    viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
-                    onPhotoTapped: onPhotoTapped,
-                    layout: .horizontal
-                )
-                .padding(.bottom, 12)
-
-                aboutContent
-                    .transaction { $0.animation = nil }
-
-                if viewModel.postsViewModel.hasPosts {
-                    PlacePostsView(
-                        viewModel: viewModel.postsViewModel,
-                        onAddPost: onAddReview,
-                        showsComposer: false
-                    )
-                    .environmentObject(selectedPlaceVM)
-                    .environmentObject(userProfileNavigationVM)
-                }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
+            .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+            .padding(.top, PlaceDetailSheetHeaderMetrics.topPadding)
+            .padding(.bottom, PlaceDetailSheetHeaderMetrics.bottomPadding)
+            .frame(minHeight: PlaceDetailSheetHeaderMetrics.topPadding + PlaceDetailSheetHeaderMetrics.minRowHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.systemBackground))
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("place.detail.header")
+            .modifier(TabSheetHeaderDragModifier(controller: tabSheetDrag))
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 5) {
+                    infoRow
+
+                    PlacePhotosView(
+                        viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
+                        onPhotoTapped: onPhotoTapped,
+                        layout: .horizontal
+                    )
+                    .padding(.bottom, 12)
+
+                    aboutContent
+                        .transaction { $0.animation = nil }
+
+                    if viewModel.postsViewModel.hasPosts {
+                        PlacePostsView(
+                            viewModel: viewModel.postsViewModel,
+                            onAddPost: onAddReview,
+                            showsComposer: false
+                        )
+                        .environmentObject(selectedPlaceVM)
+                        .environmentObject(userProfileNavigationVM)
+                    }
+                }
+                .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+                .padding(.top, 5)
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -187,18 +203,18 @@ struct PlaceDetailTabsView: View {
                 .padding(.top, 2)
             }
 
-            Button(action: {
-                viewModel.openGoogleMaps()
-            }) {
-                Text(viewModel.placeName)
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(.black)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
+            Text(viewModel.placeName)
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .foregroundColor(.black)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { viewModel.openGoogleMaps() }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("place.detail.title")
+                .accessibilityLabel(viewModel.placeName)
 
             if viewModel.isDroppedPin {
                 Button(action: { onCreatePlace?() }) {
@@ -229,7 +245,6 @@ struct PlaceDetailTabsView: View {
                     .padding(.top, 2)
             }
         }
-        .padding(.bottom, 3)
     }
     
     // MARK: - One-tap save (city list)

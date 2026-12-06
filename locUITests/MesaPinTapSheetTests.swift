@@ -4,7 +4,8 @@
 //
 //  Opens the map-tab place detail sheet (the same presentation path as a pin tap) and
 //  attaches screenshots at 0, 0.3, 0.6, 1.0 and 2.0 seconds so CI can show the sheet
-//  stays at one height while content loads. Skips unless the CI test account is set.
+//  stays at one height while content loads. Then drags the fixed title-row header and
+//  checks that the sheet height changes. Skips unless the CI test account is set.
 //
 
 import XCTest
@@ -33,13 +34,13 @@ final class MesaPinTapSheetTests: XCTestCase {
         let trigger = app.buttons[A11yID.UITest.presentPlaceDetail]
         trigger.tap()
 
-        let title = app.staticTexts["Wenwen"]
         let sheet = app.descendants(matching: .any).matching(identifier: A11yID.Place.detail).firstMatch
+        let title = placeTitle()
         let appeared = title.waitForExistence(timeout: timeout) || sheet.waitForExistence(timeout: 2)
         if !appeared {
             attachScreenshot("pin-tap-sheet-missing")
         }
-        XCTAssertTrue(appeared, "Place detail sheet did not appear (no Wenwen title or place.detail)")
+        XCTAssertTrue(appeared, "Place detail sheet did not appear (no place.detail.title or place.detail)")
 
         let delays: [(String, TimeInterval)] = [
             ("pin-tap-t0000ms", 0),
@@ -55,7 +56,35 @@ final class MesaPinTapSheetTests: XCTestCase {
             attachScreenshot(name)
         }
 
-        XCTAssertTrue(app.staticTexts["Wenwen"].exists, "Place title should stay visible after content loads")
+        XCTAssertTrue(placeTitle().exists, "Place title should stay visible after content loads")
+
+        let header = app.descendants(matching: .any).matching(identifier: A11yID.Place.header).firstMatch
+        let handle = header.exists ? header : placeTitle()
+        XCTAssertTrue(handle.exists, "Title-row header should be on screen before dragging")
+
+        let heightBefore = sheet.frame.height
+        // Start on the left side of the title row (not on a trailing action button) and drag up.
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        Thread.sleep(forTimeInterval: 0.8)
+        attachScreenshot("pin-tap-after-title-drag")
+
+        let heightAfter = sheet.frame.height
+        XCTAssertGreaterThan(
+            heightAfter,
+            heightBefore + 40,
+            "Dragging the title row should enlarge the sheet (before \(heightBefore), after \(heightAfter))"
+        )
+    }
+
+    /// The title is a tappable control (opens Maps), not a static text, so query by identifier first.
+    private func placeTitle() -> XCUIElement {
+        let identified = app.descendants(matching: .any).matching(identifier: A11yID.Place.title).firstMatch
+        if identified.exists { return identified }
+        let namedButton = app.buttons["Wenwen"]
+        if namedButton.exists { return namedButton }
+        return identified
     }
 
     private func attachScreenshot(_ name: String) {
