@@ -165,20 +165,27 @@ jobs:
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
         run: bash ci/run_ui_tests.sh MesaSignedInFlowTests signed-in "${{ steps.setup.outputs.simulator-id }}"
+      - name: Run pin-tap sheet screenshots
+        id: pin_tap
+        if: always()
+        env:
+          TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+          TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+        run: bash ci/run_ui_tests.sh MesaPinTapSheetTests pin-tap "${{ steps.setup.outputs.simulator-id }}"
       - name: Failing tests
         if: failure()
         run: |
-          for b in signed-out signed-in; do
+          for b in signed-out signed-in pin-tap; do
             [ -d "$RUNNER_TEMP/ui-$b.xcresult" ] && python3 ci/print_xcresult_failures.py "$RUNNER_TEMP/ui-$b.xcresult" || true
           done
       - name: Export screenshots
         if: always()
         run: |
           mkdir -p screenshots
-          for b in signed-out signed-in; do
+          for b in signed-out signed-in pin-tap; do
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui-$b.xcresult" --output-path "screenshots/$b" || true
           done
-          ls -R screenshots | head -40
+          ls -R screenshots | head -80
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -192,6 +199,7 @@ jobs:
           path: |
             ${{ runner.temp }}/ui-signed-out.xcresult
             ${{ runner.temp }}/ui-signed-in.xcresult
+            ${{ runner.temp }}/ui-pin-tap.xcresult
           if-no-files-found: ignore
       - name: Clean up
         if: always()

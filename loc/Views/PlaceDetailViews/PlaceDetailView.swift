@@ -45,6 +45,7 @@ struct PlaceDetailView: View {
             }
             .navigationBarHidden(true)
         }
+        .accessibilityIdentifier("place.detail")
     }
 
     // MARK: - Subviews
@@ -64,7 +65,8 @@ struct PlaceDetailView: View {
                 loadingView
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(.systemBackground))
         .ignoresSafeArea(edges: [.bottom, .horizontal])
         .onAppear(perform: handleAppear)
         .alert(isPresented: $showNoPhoneNumberAlert) {
@@ -100,82 +102,83 @@ struct PlaceDetailView: View {
         ))
     }
 
-    /// Loading indicator shown when no place is selected yet.
+    /// Loading indicator shown when no place is selected yet. Same layout as the loaded
+    /// place page so the sheet does not reflow when the place arrives.
     private var loadingView: some View {
-        SkeletonList(rows: 4)
-            .padding(.top, 16)
+        placeContentSkeleton(title: nil)
     }
 
-    /// Loading view that shows place name while full details are loading.
+    /// Loading view that reserves the same header, hours, and photo-strip space as
+    /// `PlaceDetailTabsView`, so content crossfades in place instead of shoving down.
     private func placeLoadingView(place: DetailPlace) -> some View {
+        placeContentSkeleton(title: place.displayName)
+    }
+
+    /// Skeleton that mirrors `PlaceDetailTabsView`: title row, info/hours row, photo strip,
+    /// then info placeholders. No ABOUT/FEED tabs (that layout no longer exists).
+    private func placeContentSkeleton(title: String?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 5) {
-                // Header row with place name (matches PlaceDetailTabsView style)
-                HStack(alignment: .center) {
-                    Text(place.displayName)
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .foregroundColor(.black)
+                HStack(alignment: .top, spacing: 8) {
+                    Group {
+                        if let title, !title.isEmpty {
+                            Text(title)
+                                .font(.largeTitle)
+                                .fontWeight(.bold)
+                                .foregroundColor(.black)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            SkeletonBlock(width: 180, height: 34, cornerRadius: 6)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Spacer()
-
-                    // Placeholder bookmark icon (disabled)
                     Image(systemName: "bookmark")
                         .font(.title3)
                         .foregroundColor(.gray.opacity(0.4))
                         .frame(width: 32, height: 32)
-
-                    // Placeholder share icon (disabled)
+                        .padding(.top, 2)
                     Image(systemName: "square.and.arrow.up")
                         .font(.title3)
                         .foregroundColor(.gray.opacity(0.4))
                         .frame(width: 32, height: 32)
+                        .padding(.top, 2)
+                    Image(systemName: "note.text")
+                        .font(.title3)
+                        .foregroundColor(.gray.opacity(0.4))
+                        .frame(width: 32, height: 32)
+                        .padding(.top, 2)
                 }
                 .padding(.bottom, 3)
 
-                // Info row placeholder with shimmer effect
-                HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.gray.opacity(0.2))
-                        .frame(width: 80, height: 16)
-
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.gray.opacity(0.2))
-                        .frame(width: 60, height: 16)
-                }
-                .padding(.bottom, 10)
-
-                // Tab bar placeholder
-                HStack(spacing: 12) {
-                    Text("ABOUT")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.gray.opacity(0.5))
-
-                    Text("FEED")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.gray.opacity(0.5))
-
-                    Spacer()
-                }
-                .padding(.bottom, 10)
-
-                // Skeleton sized like the About tab (photo strip, info rows) so the sheet
-                // doesn't jump when real content replaces it.
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        SkeletonBlock(width: 140, height: 180, cornerRadius: 12)
-                        SkeletonBlock(width: 140, height: 180, cornerRadius: 12)
-                        SkeletonBlock(height: 180, cornerRadius: 12)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        SkeletonBlock(width: 80, height: 16, cornerRadius: 4)
+                        SkeletonBlock(width: 60, height: 16, cornerRadius: 4)
                     }
-                    SkeletonBlock(height: 18, cornerRadius: 4)
-                    SkeletonBlock(width: 220, height: 18, cornerRadius: 4)
-                    SkeletonBlock(height: 56, cornerRadius: 12)
-                    SkeletonBlock(height: 56, cornerRadius: 12)
+                    SkeletonBlock(width: 150, height: 24, cornerRadius: 12)
                 }
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 360, alignment: .top)
+                .padding(.bottom, 10)
+
+                HStack(spacing: 8) {
+                    SkeletonBlock(width: ModernPhotoGallery.stripTileWidth, height: ModernPhotoGallery.stripHeight, cornerRadius: 12)
+                    SkeletonBlock(width: ModernPhotoGallery.stripTileWidth, height: ModernPhotoGallery.stripHeight, cornerRadius: 12)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: ModernPhotoGallery.stripHeight)
+                .padding(.bottom, 12)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    SkeletonBlock(width: 140, height: 18, cornerRadius: 4)
+                    SkeletonBlock(height: 72, cornerRadius: 4)
+                    HStack(spacing: 8) {
+                        SkeletonBlock(width: 150, height: 36, cornerRadius: 18)
+                        SkeletonBlock(width: 90, height: 36, cornerRadius: 18)
+                        SkeletonBlock(width: 70, height: 36, cornerRadius: 18)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 24)
             .padding(.top, 24)
