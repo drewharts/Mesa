@@ -9,10 +9,19 @@ import Foundation
 import UIKit
 
 enum ImageLoadingUtility {
-    /// Stored / permanent URLs first; Google CDN and Places photo links last since they often expire.
+    /// Google's Place Photo endpoints bill a request on every load (and their URLs embed an API key).
+    /// Mesa serves stored copies instead; the app never loads these.
+    static func isBilledGooglePhotoURL(_ url: String) -> Bool {
+        url.contains("maps.googleapis.com/maps/api/place/photo")
+            || (url.contains("places.googleapis.com") && url.contains("/media"))
+    }
+
+    /// Stored / permanent URLs first; Google CDN links last since they often expire. Billed Places photo links are dropped.
     static func rankedPhotoURLs(_ urls: [String]) -> [String] {
         var seen = Set<String>()
-        let clean = urls.filter { !$0.isEmpty && !$0.contains("firebasestorage.googleapis.com") && seen.insert($0).inserted }
+        let clean = urls.filter {
+            !$0.isEmpty && !$0.contains("firebasestorage.googleapis.com") && !isBilledGooglePhotoURL($0) && seen.insert($0).inserted
+        }
         return clean.filter { !isTransientGoogleURL($0) } + clean.filter { isTransientGoogleURL($0) }
     }
 
@@ -40,7 +49,7 @@ enum ImageLoadingUtility {
 
     /// Loads an image from a URL, blocking legacy Firebase URLs and upgrading Google CDN resolution.
     static func loadImageFromURL(imageUrl: String) async -> UIImage? {
-        if imageUrl.contains("firebasestorage.googleapis.com") {
+        if imageUrl.contains("firebasestorage.googleapis.com") || isBilledGooglePhotoURL(imageUrl) {
             return nil
         }
 

@@ -1,8 +1,8 @@
 -- ============================================================================
 -- Function: get_place_tiktoks
 -- ============================================================================
--- Returns external video URLs for a place from the external_places table.
--- Metadata (thumbnails, author info) is fetched on-demand in Swift via oEmbed.
+-- Returns external video URLs and stored thumbnails for a place from the external_places table.
+-- thumbnail_url is included so the app can render a tile without a follow-up oEmbed call.
 -- Returns all sources (tiktok, instagram, etc).
 -- ============================================================================
 
@@ -21,6 +21,7 @@ BEGIN
     SELECT jsonb_agg(
         jsonb_build_object(
             'url', ep.url,
+            'thumbnail_url', ep.thumbnail_url,
             'source', ep.source,
             'added_at', ep.added_at,
             'external_place_id', ep.id,

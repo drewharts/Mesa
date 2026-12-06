@@ -12,6 +12,7 @@ struct ExternalVideoView: View {
     @EnvironmentObject var userSession: UserSession
     @State private var refreshAttempted: Bool = false
     @State private var isRefreshingThumbnail: Bool = false
+    @State private var thumbnailUnavailable: Bool = false
     @State private var showingDeleteConfirmation = false
 
     // Optional place for navigation instead of opening video
@@ -19,6 +20,9 @@ struct ExternalVideoView: View {
     let onNavigateToPlace: ((DetailPlace) -> Void)?
     let onDelete: (() -> Void)?
     let showDeleteOption: Bool
+
+    private let imageSize = CGSize(width: 160, height: 160)
+    private let imageCornerRadius: CGFloat = 8
 
     /// Initializes the external video view with video data and optional navigation callbacks.
     init(externalVideo: ExternalVideo, externalPlaceId: String? = nil, associatedPlace: DetailPlace? = nil, onNavigateToPlace: ((DetailPlace) -> Void)? = nil, onDelete: (() -> Void)? = nil, showDeleteOption: Bool = false) {
@@ -51,56 +55,27 @@ struct ExternalVideoView: View {
         }
         .onChange(of: viewModel.externalVideo.thumbnailURL) { oldValue, newValue in
             if oldValue != newValue {
-                refreshAttempted = false
                 isRefreshingThumbnail = false
+                thumbnailUnavailable = VideoThumbnailURL.parse(newValue) == nil
+            }
+        }
+        .task(id: viewModel.externalVideo.id) {
+            if VideoThumbnailURL.parse(viewModel.externalVideo.thumbnailURL) == nil {
+                await refreshThumbnailIfNeeded()
             }
         }
     }
 
     private var videoThumbnailButton: some View {
         ZStack {
-            // Background that matches the tap area
             Color(.systemGray6)
                 .cornerRadius(12)
 
-            // Image content
-            CustomImageLoader(
-                urlString: viewModel.externalVideo.thumbnailURL,
-                contentMode: .fill,
-                frameSize: CGSize(width: 160, height: 160),
-                cornerRadius: 8,
-                onFailure: {
-                    if !refreshAttempted {
-                        refreshAttempted = true
-                        isRefreshingThumbnail = true
-                        Task {
-                            await viewModel.refreshThumbnail()
-                            // If URL didn't change, refresh failed - stop showing loading
-                            await MainActor.run {
-                                isRefreshingThumbnail = false
-                            }
-                        }
-                    }
-                }
-            )
-            .id("\(viewModel.externalVideo.thumbnailURL)_\(viewModel.externalVideo.id)")
-
-            // Show loading overlay while refreshing thumbnail (opaque to hide failure state)
-            if isRefreshingThumbnail {
-                Rectangle()
-                    .fill(Color(.systemGray6))
-                    .frame(width: 160, height: 160)
-                    .cornerRadius(8)
-                    .overlay(
-                        ProgressView()
-                            .scaleEffect(0.8)
-                    )
-            }
+            thumbnailContent
         }
-        .frame(width: 192, height: 192) // Match the visual size
-        .contentShape(Rectangle()) // Make the entire frame tappable
+        .frame(width: 192, height: 192)
+        .contentShape(Rectangle())
         .onTapGesture {
-            // Regular tap - open video or navigate
             if let place = associatedPlace, let onNavigate = onNavigateToPlace {
                 onNavigate(place)
             } else {
@@ -108,10 +83,36 @@ struct ExternalVideoView: View {
             }
         }
         .onLongPressGesture(minimumDuration: 0.5) {
-            // Long press - show delete option
             if showDeleteOption {
                 showingDeleteConfirmation = true
             }
+        }
+    }
+
+    @ViewBuilder
+    private var thumbnailContent: some View {
+        if VideoThumbnailURL.parse(viewModel.externalVideo.thumbnailURL) != nil, !thumbnailUnavailable {
+            CustomImageLoader(
+                urlString: viewModel.externalVideo.thumbnailURL,
+                contentMode: .fill,
+                frameSize: imageSize,
+                cornerRadius: imageCornerRadius,
+                showsFailureText: false,
+                onFailure: {
+                    isRefreshingThumbnail = !refreshAttempted
+                    thumbnailUnavailable = refreshAttempted
+                    Task { await handleThumbnailLoadFailure() }
+                }
+            )
+            .id("\(viewModel.externalVideo.thumbnailURL)_\(viewModel.externalVideo.id)")
+
+            if isRefreshingThumbnail {
+                VideoThumbnailPlaceholder(mode: .loading, size: imageSize, cornerRadius: imageCornerRadius)
+            }
+        } else if isRefreshingThumbnail || !refreshAttempted {
+            VideoThumbnailPlaceholder(mode: .loading, size: imageSize, cornerRadius: imageCornerRadius)
+        } else {
+            VideoThumbnailPlaceholder(mode: .unavailable, size: imageSize, cornerRadius: imageCornerRadius)
         }
     }
 
@@ -121,6 +122,35 @@ struct ExternalVideoView: View {
             .foregroundColor(.gray)
             .frame(maxWidth: 192, alignment: .leading)
             .lineLimit(1)
+    }
+
+    /// Refreshes an empty or failed thumbnail once. If nothing usable comes back, the tile shows a play icon instead of failure copy.
+    @MainActor
+    private func refreshThumbnailIfNeeded() async {
+        guard !refreshAttempted else { return }
+        refreshAttempted = true
+        isRefreshingThumbnail = true
+        let urlBefore = viewModel.externalVideo.thumbnailURL
+        await viewModel.refreshThumbnail()
+        isRefreshingThumbnail = false
+        let urlAfter = viewModel.externalVideo.thumbnailURL
+        // A new loadable URL can be shown; the same URL already failed, and an empty URL cannot be loaded.
+        thumbnailUnavailable = urlAfter == urlBefore || VideoThumbnailURL.parse(urlAfter) == nil
+    }
+
+    @MainActor
+    private func handleThumbnailLoadFailure() async {
+        let urlBefore = viewModel.externalVideo.thumbnailURL
+        if !refreshAttempted {
+            await refreshThumbnailIfNeeded()
+            let urlAfter = viewModel.externalVideo.thumbnailURL
+            if urlAfter != urlBefore, VideoThumbnailURL.parse(urlAfter) != nil {
+                thumbnailUnavailable = false
+                return
+            }
+        }
+        thumbnailUnavailable = true
+        isRefreshingThumbnail = false
     }
 }
 

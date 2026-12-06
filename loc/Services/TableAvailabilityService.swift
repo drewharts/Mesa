@@ -13,8 +13,12 @@ import Foundation
 enum TableAvailabilityError: Error, Equatable {
     /// The backend does not offer the feature (404/405/501).
     case unavailable
-    /// Any other failure (network, 5xx, malformed response).
+    /// A non-retryable failure (4xx other than 404/405/429/408, or a malformed response).
     case failed
+    /// 429; `retryAfter` is the server's Retry-After in seconds when it sent one.
+    case rateLimited(retryAfter: TimeInterval?)
+    /// A retryable failure (network, 408, 5xx).
+    case transient
 }
 
 /// Abstraction over the availability call so view models can be tested without the network.
@@ -55,19 +59,58 @@ struct TableAvailabilityService: TableAvailabilityFetching {
         return request
     }
 
-    /// Maps an HTTP status code to an error, or nil for success.
+    /// Maps an HTTP status code to an error, or nil for success (no Retry-After).
     static func error(forStatusCode code: Int) -> TableAvailabilityError? {
+        error(forCode: code, retryAfter: nil)
+    }
+
+    /// Maps an HTTP response to an error, reading Retry-After on 429.
+    static func error(for response: HTTPURLResponse, now: Date = Date()) -> TableAvailabilityError? {
+        error(forCode: response.statusCode, retryAfter: retryAfterSeconds(response, now: now))
+    }
+
+    /// Formats `date` as an RFC 1123 HTTP-date (for tests and Retry-After parsing).
+    static func httpDateString(_ date: Date) -> String {
+        httpDateFormatter.string(from: date)
+    }
+
+    private static func error(forCode code: Int, retryAfter: TimeInterval?) -> TableAvailabilityError? {
         if (200...299).contains(code) { return nil }
-        return unavailableStatusCodes.contains(code) ? .unavailable : .failed
+        if unavailableStatusCodes.contains(code) { return .unavailable }
+        if code == 429 { return .rateLimited(retryAfter: retryAfter) }
+        if [408, 500, 502, 503, 504].contains(code) { return .transient }
+        return .failed
+    }
+
+    private static let httpDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+        return formatter
+    }()
+
+    private static func retryAfterSeconds(_ response: HTTPURLResponse, now: Date) -> TimeInterval? {
+        guard let raw = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else { return nil }
+        if let seconds = TimeInterval(raw) { return max(0, seconds) }
+        if let date = httpDateFormatter.date(from: raw) { return max(0, date.timeIntervalSince(now)) }
+        return nil
     }
 
     /// Searches the list's places for open tables; records an "unavailable" backend for the session.
     func search(listId: String, request body: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
         let token = try? await SupabaseAuthService.shared.getSession().accessToken
         let request = try Self.makeRequest(baseURL: baseURL, listId: listId, body: body, accessToken: token)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw TableAvailabilityError.failed }
-        if let failure = Self.error(forStatusCode: http.statusCode) {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw TableAvailabilityError.transient
+        }
+        guard let http = response as? HTTPURLResponse else { throw TableAvailabilityError.transient }
+        if let failure = Self.error(for: http) {
             if failure == .unavailable { TableAvailabilityGate.markUnavailable() }
             throw failure
         }

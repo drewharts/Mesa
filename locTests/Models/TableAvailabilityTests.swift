@@ -57,8 +57,29 @@ final class TableAvailabilityTests: XCTestCase {
         XCTAssertNil(TableAvailabilityService.error(forStatusCode: 200))
         XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 404), .unavailable)
         XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 501), .unavailable)
-        XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 500), .failed)
+        XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 500), .transient)
+        XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 502), .transient)
+        XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 408), .transient)
+        XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 429), .rateLimited(retryAfter: nil))
         XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 401), .failed)
+    }
+
+    func testRetryAfterHeaderSecondsAndHTTPDate() {
+        let url = URL(string: "https://x.test/lists/l/availability")!
+        let seconds = HTTPURLResponse(url: url, statusCode: 429, httpVersion: "HTTP/1.1",
+                                      headerFields: ["Retry-After": "12"])!
+        XCTAssertEqual(TableAvailabilityService.error(for: seconds, now: Date()), .rateLimited(retryAfter: 12))
+
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let when = now.addingTimeInterval(8)
+        let date = HTTPURLResponse(url: url, statusCode: 429, httpVersion: "HTTP/1.1",
+                                   headerFields: ["Retry-After": TableAvailabilityService.httpDateString(when)])!
+        let mapped = TableAvailabilityService.error(for: date, now: now)
+        guard case .rateLimited(let retryAfter) = mapped, let retryAfter else {
+            XCTFail("expected rateLimited with Retry-After, got \(String(describing: mapped))")
+            return
+        }
+        XCTAssertEqual(retryAfter, 8, accuracy: 0.5)
     }
 
     func testClockAndMinutesRoundTrip() {

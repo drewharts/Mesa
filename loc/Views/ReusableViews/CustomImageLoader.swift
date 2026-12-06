@@ -6,6 +6,7 @@ struct CustomImageLoader: View {
     let contentMode: ContentMode
     let frameSize: CGSize
     let cornerRadius: CGFloat
+    var showsFailureText: Bool = true
     let onFailure: () -> Void
     
     @State private var image: UIImage? = nil
@@ -39,13 +40,17 @@ struct CustomImageLoader: View {
                     .frame(width: frameSize.width, height: frameSize.height)
                     .cornerRadius(cornerRadius)
                     .overlay(
-                        VStack {
-                            Image(systemName: "photo")
-                                .font(.title2)
-                                .foregroundColor(.gray)
-                            Text("Failed to load")
-                                .font(.caption)
-                                .foregroundColor(.gray)
+                        Group {
+                            if showsFailureText {
+                                VStack {
+                                    Image(systemName: "photo")
+                                        .font(.title2)
+                                        .foregroundColor(.gray)
+                                    Text("Failed to load")
+                                        .font(.caption)
+                                        .foregroundColor(.gray)
+                                }
+                            }
                         }
                     )
                     .onAppear {

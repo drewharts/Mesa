@@ -62,6 +62,8 @@ final class FindTableViewModel: ObservableObject {
     private let service: TableAvailabilityFetching
     private let cache: TableAvailabilityCache
     private let now: () -> Date
+    /// Injectable sleep so tests can retry without waiting on real backoff.
+    private let sleep: @Sendable (TimeInterval) async -> Void
     private let calendar: Calendar
     private var searchTask: Task<Void, Never>?
     private var searchToken = UUID()
@@ -75,10 +77,12 @@ final class FindTableViewModel: ObservableObject {
     init(service: TableAvailabilityFetching = TableAvailabilityService.shared,
          cache: TableAvailabilityCache = .shared,
          now: @escaping () -> Date = Date.init,
-         calendar: Calendar = .current) {
+         calendar: Calendar = .current,
+         sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }) {
         self.service = service
         self.cache = cache
         self.now = now
+        self.sleep = sleep
         self.calendar = calendar
         self.selection = TableSearchSelection.tonight(now: now(), calendar: calendar)
     }
@@ -124,21 +128,20 @@ final class FindTableViewModel: ObservableObject {
         return results.total == 0 ? nil : Double(results.processed) / Double(results.total)
     }
 
-    /// "Checking 12 Sushi places" before the first results arrive.
-    var loadingText: String {
-        "Checking \(placesPhrase(count: scope.placeIds.count))"
-    }
+    /// True while a search is in flight; the status bar shows shimmer, not a count sentence.
+    var showsSearchShimmer: Bool { isLoading || isStreaming }
 
-    /// "Checked 40 of 117 · 6 have tables" while streaming; "Checked N Sushi places on Resy · M have tables" when done.
+    /// "Checked N places on Resy · M have tables" when the search has finished; nil while it is running.
+    /// A partial finish never reads as a complete total.
     var resultsSummary: String? {
-        guard case .results(let results) = state else { return nil }
+        guard case .results(let results) = state, results.isComplete else { return nil }
         let tables = results.withTables.count
-        guard results.isComplete else {
-            return "Checked \(results.processed) of \(results.total) · \(tables) \(tables == 1 ? "has" : "have") tables"
+        let verb = tables == 1 ? "has" : "have"
+        let checked = "Checked \(placesPhrase(count: results.checkedOnProvider)) on \(results.providerName) · \(tables) \(verb) tables"
+        if results.failedChunks > 0 {
+            return "Couldn't check every place. \(checked)."
         }
-        var text = "Checked \(placesPhrase(count: results.checkedOnProvider)) on \(results.providerName) · \(tables) have tables"
-        if results.failedChunks > 0 { text += " · some couldn't be checked" }
-        return text
+        return checked
     }
 
     /// "12 Sushi places" / "1 place" using the scope's label.
@@ -283,19 +286,25 @@ final class FindTableViewModel: ObservableObject {
             return
         }
         if cached != nil { publish(request: request) } else { state = .loading }
-        searchTask = Task { [weak self, service] in
-            await self?.stream(chunks: chunks, listId: listId, request: request, token: token, service: service)
+        let pacer = TableSearchPacer(sleep: sleep)
+        searchTask = Task { [weak self, service, sleep] in
+            await self?.stream(chunks: chunks, listId: listId, request: request, token: token,
+                               service: service, pacer: pacer, sleep: sleep)
         }
     }
 
     /// Checks the chunks with a few requests in flight at once, publishing after each one returns.
     private func stream(chunks: [[String]], listId: String, request: TableAvailabilityRequest,
-                        token: UUID, service: TableAvailabilityFetching) async {
+                        token: UUID, service: TableAvailabilityFetching,
+                        pacer: TableSearchPacer, sleep: @escaping @Sendable (TimeInterval) async -> Void) async {
         await withTaskGroup(of: ChunkOutcome.self) { group in
             var next = 0
             while next < min(TableSearchPlanner.maxConcurrentChunks, chunks.count) {
                 let chunk = chunks[next]
-                group.addTask { await Self.fetch(chunk: chunk, listId: listId, request: request, service: service) }
+                group.addTask {
+                    await Self.fetch(chunk: chunk, listId: listId, request: request,
+                                     service: service, pacer: pacer, sleep: sleep)
+                }
                 next += 1
             }
             while let outcome = await group.next() {
@@ -309,7 +318,10 @@ final class FindTableViewModel: ObservableObject {
                 }
                 if next < chunks.count {
                     let chunk = chunks[next]
-                    group.addTask { await Self.fetch(chunk: chunk, listId: listId, request: request, service: service) }
+                    group.addTask {
+                        await Self.fetch(chunk: chunk, listId: listId, request: request,
+                                         service: service, pacer: pacer, sleep: sleep)
+                    }
                     next += 1
                 }
             }
@@ -318,17 +330,37 @@ final class FindTableViewModel: ObservableObject {
         finish(request: request)
     }
 
-    /// One chunk's request; never throws, so a failing chunk cannot end the search.
+    /// One chunk's request, retried on 429 and transient errors; never throws.
     private nonisolated static func fetch(chunk: [String], listId: String, request: TableAvailabilityRequest,
-                                          service: TableAvailabilityFetching) async -> ChunkOutcome {
-        do {
-            let response = try await service.search(listId: listId, request: request.restricted(to: chunk))
-            return ChunkOutcome(chunk: chunk, result: .success(response))
-        } catch let error as TableAvailabilityError {
-            return ChunkOutcome(chunk: chunk, result: .failure(error))
-        } catch {
-            return ChunkOutcome(chunk: chunk, result: .failure(.failed))
+                                          service: TableAvailabilityFetching, pacer: TableSearchPacer,
+                                          sleep: @escaping @Sendable (TimeInterval) async -> Void) async -> ChunkOutcome {
+        var lastError: TableAvailabilityError = .failed
+        for attempt in 1...TableSearchRetry.maxAttempts {
+            if Task.isCancelled { return ChunkOutcome(chunk: chunk, result: .failure(lastError)) }
+            await pacer.waitTurn()
+            do {
+                let response = try await service.search(listId: listId, request: request.restricted(to: chunk))
+                return ChunkOutcome(chunk: chunk, result: .success(response))
+            } catch let error as TableAvailabilityError {
+                lastError = error
+                if error == .unavailable {
+                    return ChunkOutcome(chunk: chunk, result: .failure(error))
+                }
+                guard TableSearchRetry.isRetryable(error), attempt < TableSearchRetry.maxAttempts else {
+                    return ChunkOutcome(chunk: chunk, result: .failure(error))
+                }
+                let delay = TableSearchRetry.retryDelay(error: error, attempt: attempt)
+                if delay > 0 { await sleep(delay) }
+            } catch {
+                lastError = .transient
+                guard attempt < TableSearchRetry.maxAttempts else {
+                    return ChunkOutcome(chunk: chunk, result: .failure(.transient))
+                }
+                let delay = TableSearchRetry.retryDelay(error: .transient, attempt: attempt)
+                if delay > 0 { await sleep(delay) }
+            }
         }
+        return ChunkOutcome(chunk: chunk, result: .failure(lastError))
     }
 
     /// A chunk and what came back for it.

@@ -1,0 +1,2 @@
+- Place photos no longer load from Google's billed photo URLs, and they cache on disk so they open faster next time.
+- Find a table checks every place in a large list, and says so if some could not be checked.

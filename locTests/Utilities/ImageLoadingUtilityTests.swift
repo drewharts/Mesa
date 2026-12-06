@@ -34,4 +34,37 @@ final class ImageLoadingUtilityTests: XCTestCase {
         XCTAssertTrue(ImageLoadingUtility.isTransientGoogleURL("https://lh3.googleusercontent.com/p/abc"))
         XCTAssertFalse(ImageLoadingUtility.isTransientGoogleURL("https://xyz.supabase.co/storage/v1/object/public/photo.jpg"))
     }
+
+    /// Billed Places photo links (legacy and new API) are recognised and never ranked, so they are never loaded.
+    func testBilledGooglePhotoURLsAreDroppedFromRanking() {
+        let legacy = "https://maps.googleapis.com/maps/api/place/photo?maxwidth=1600&photo_reference=abc"
+        let modern = "https://places.googleapis.com/v1/places/x/photos/y/media?maxWidthPx=800"
+        let stored = "https://xyz.supabase.co/storage/v1/object/public/places/photo.jpg"
+        XCTAssertTrue(ImageLoadingUtility.isBilledGooglePhotoURL(legacy))
+        XCTAssertTrue(ImageLoadingUtility.isBilledGooglePhotoURL(modern))
+        XCTAssertFalse(ImageLoadingUtility.isBilledGooglePhotoURL("https://lh3.googleusercontent.com/p/abc"))
+        XCTAssertFalse(ImageLoadingUtility.isBilledGooglePhotoURL(stored))
+        XCTAssertEqual(ImageLoadingUtility.rankedPhotoURLs([legacy, modern, stored]), [stored])
+    }
+
+    /// The cache refuses billed URLs without touching the network.
+    func testImageCacheNeverFetchesBilledGooglePhoto() async {
+        let url = URL(string: "https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photo_reference=abc")!
+        let image = await ImageCacheService.shared.fetchImage(for: url, targetSize: CGSize(width: 100, height: 100))
+        XCTAssertNil(image)
+    }
+
+    /// The shared-session guard fails billed requests immediately (AsyncImage path).
+    func testSharedSessionBlocksBilledGooglePhoto() async {
+        ImageNetworkSetup.install()
+        let url = URL(string: "https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photo_reference=abc")!
+        do {
+            _ = try await URLSession.shared.data(from: url)
+            XCTFail("billed Google photo request should be blocked")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .resourceUnavailable)
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
+    }
 }
