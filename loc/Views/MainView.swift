@@ -43,6 +43,8 @@ struct MainView: View {
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var annotationDisplayMode: AnnotationDisplayMode = .everyone
     @State private var isSatelliteMap: Bool = false
+    /// Resting height of the map-tab place detail sheet. Always reset to the pin peek when that sheet opens.
+    @State private var placeDetailDetent: PresentationDetent = PlaceDetailSheetDetent.pin.presentationDetent
     @Environment(\.tabBarTop) private var tabBarTop
 
     /// Convenience accessor for external content view model.
@@ -110,6 +112,16 @@ struct MainView: View {
                 uiOverlayLayer
 
                 loadingOverlay
+
+                if UITestPlaceDetailHook.isRequested {
+                    Button("Present place detail") {
+                        UITestPlaceDetailHook.presentFixture(selectedPlaceVM: selectedPlaceVM)
+                    }
+                    .accessibilityIdentifier("uitest.presentPlaceDetail")
+                    .font(.system(size: 1))
+                    .opacity(0.01)
+                    .accessibilityHidden(false)
+                }
             }
             .navigationBarHidden(true)
             .navigationDestination(isPresented: $userProfileNavigationViewModel.isUserDetailPresented) {
@@ -131,6 +143,12 @@ struct MainView: View {
             // UNIFIED SHEET: Single sheet modifier using PresentationService
             .sheet(item: $presentationService.activeSheet) { sheetType in
                 sheetContent(for: sheetType)
+            }
+            .onChange(of: presentationService.activeSheet) { _, newSheet in
+                // Reset on dismiss so the next present is already at the pin peek (not leftover .large).
+                if newSheet == .placeDetail || newSheet == nil {
+                    placeDetailDetent = PlaceDetailSheetDetent.pin.presentationDetent
+                }
             }
             .onChange(of: userProfileNavigationViewModel.isUserDetailPresented) { oldValue, newValue in
                 // Dismiss sheet when navigating to user profile
@@ -314,13 +332,19 @@ struct MainView: View {
             .environmentObject(detailPlaceViewModel)
             .environmentObject(serviceContainer)
             .environmentObject(dataManager)
-            .presentationDetents([.height(searchCoordinator.minSheetHeight), .height(800)])
-            .presentationContentInteraction(.resizes)
+            .presentationDetents(
+                PlaceDetailSheetDetent.allPresentationDetents,
+                selection: $placeDetailDetent
+            )
+            .presentationContentInteraction(PlaceDetailSheetDetent.contentInteraction)
             .presentationDragIndicator(.visible)
-            .presentationBackground(Color.clear)
-            .presentationBackgroundInteraction(.enabled(upThrough: .height(800)))
+            .presentationBackground(Color(.systemBackground))
+            .presentationBackgroundInteraction(.enabled(upThrough: PlaceDetailSheetDetent.large.presentationDetent))
             .interactiveDismissDisabled(false)
             .transaction { $0.animation = .placeOpen }
+            .onAppear {
+                placeDetailDetent = PlaceDetailSheetDetent.pin.presentationDetent
+            }
     }
 
     /// External place selection sheet content.
