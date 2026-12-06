@@ -23,6 +23,8 @@ enum A11yID {
 
     enum Place {
         static let detail = "place.detail"
+        static let header = "place.detail.header"
+        static let title = "place.detail.title"
     }
 
     enum UITest {

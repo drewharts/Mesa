@@ -82,4 +82,18 @@ final class TabSheetViewModelTests: XCTestCase {
 
         XCTAssertEqual(sheet.detent, .large)
     }
+
+    /// A live header drag updates the translation, then finishDrag clears it and settles.
+    func testFinishDragClearsTranslationAndSettles() {
+        let sheet = TabSheetViewModel()
+        sheet.present(for: .explore)
+
+        sheet.setDragTranslation(-120)
+        XCTAssertEqual(sheet.dragTranslation, -120)
+
+        let dismissed = sheet.finishDrag(translation: -300, predictedTranslation: -300, containerHeight: container)
+        XCTAssertFalse(dismissed)
+        XCTAssertEqual(sheet.dragTranslation, 0)
+        XCTAssertEqual(sheet.detent, .large)
+    }
 }

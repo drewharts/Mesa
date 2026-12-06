@@ -24,8 +24,6 @@ struct TabSheetContainer<Content: View>: View {
     let onDismiss: () -> Void
     @ViewBuilder let content: () -> Content
 
-    @GestureState private var dragTranslation: CGFloat = 0
-
     private let cornerRadius: CGFloat = 24
     private let minimumHeight: CGFloat = 60
     private let headerHeight: CGFloat = 60
@@ -54,12 +52,20 @@ struct TabSheetContainer<Content: View>: View {
 
     private func sheet(containerHeight: CGFloat, bottomInset: CGFloat) -> some View {
         let resting = viewModel.detent.height(in: containerHeight)
-        let height = min(max(resting - dragTranslation, minimumHeight), containerHeight)
+        let height = min(max(resting - viewModel.dragTranslation, minimumHeight), containerHeight)
         return VStack(spacing: 0) {
             header(containerHeight: containerHeight)
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.bottom, bottomInset)
+                .environment(\.tabSheetDragController, TabSheetDragController(
+                    update: { viewModel.setDragTranslation($0) },
+                    end: { translation, predicted in
+                        if viewModel.finishDrag(translation: translation, predictedTranslation: predicted, containerHeight: containerHeight) {
+                            onDismiss()
+                        }
+                    }
+                ))
         }
         .frame(maxWidth: .infinity)
         .frame(height: height, alignment: .top)
@@ -69,9 +75,12 @@ struct TabSheetContainer<Content: View>: View {
         .offset(y: isPresented ? 0 : height + 40)
         .animation(.spring(response: 0.38, dampingFraction: 0.88), value: isPresented)
         .animation(.spring(response: 0.38, dampingFraction: 0.88), value: viewModel.detent)
-        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: dragTranslation == 0)
+        .animation(.spring(response: 0.3, dampingFraction: 0.9), value: viewModel.dragTranslation == 0)
         .allowsHitTesting(isPresented)
         .accessibilityHidden(!isPresented)
+        .onChange(of: isPresented) { _, presented in
+            if !presented { viewModel.setDragTranslation(0) }
+        }
     }
 
     private func header(containerHeight: CGFloat) -> some View {
@@ -118,12 +127,10 @@ struct TabSheetContainer<Content: View>: View {
 
     private func dragGesture(containerHeight: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
-            .updating($dragTranslation) { value, state, _ in
-                state = value.translation.height
-            }
+            .onChanged { viewModel.setDragTranslation($0.translation.height) }
             .onEnded { value in
-                let shouldDismiss = viewModel.settle(
-                    afterDragTranslation: value.translation.height,
+                let shouldDismiss = viewModel.finishDrag(
+                    translation: value.translation.height,
                     predictedTranslation: value.predictedEndTranslation.height,
                     containerHeight: containerHeight
                 )
