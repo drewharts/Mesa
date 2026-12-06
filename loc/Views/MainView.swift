@@ -114,13 +114,18 @@ struct MainView: View {
                 loadingOverlay
 
                 if UITestPlaceDetailHook.isRequested {
-                    Button("Present place detail") {
+                    Button {
                         UITestPlaceDetailHook.presentFixture(selectedPlaceVM: selectedPlaceVM)
+                    } label: {
+                        Color.clear
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("uitest.presentPlaceDetail")
-                    .font(.system(size: 1))
-                    .opacity(0.01)
-                    .accessibilityHidden(false)
+                    .accessibilityLabel("Present place detail")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.leading, 8)
+                    .padding(.bottom, 100)
                 }
             }
             .navigationBarHidden(true)

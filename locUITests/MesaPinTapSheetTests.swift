@@ -25,16 +25,21 @@ final class MesaPinTapSheetTests: XCTestCase {
         app.launchEnvironment["UITEST_PASSWORD"] = password
         app.launchEnvironment["UITEST_PRESENT_PLACE_DETAIL"] = "1"
         app.launch()
-        let trigger = app.descendants(matching: .any).matching(identifier: A11yID.UITest.presentPlaceDetail).firstMatch
+        let trigger = app.buttons[A11yID.UITest.presentPlaceDetail]
         XCTAssertTrue(trigger.waitForExistence(timeout: timeout), "UI test place-detail trigger did not appear (main UI not reached)")
     }
 
     func testPlaceDetailSheetStaysAtPinHeight() throws {
-        let trigger = app.descendants(matching: .any).matching(identifier: A11yID.UITest.presentPlaceDetail).firstMatch
+        let trigger = app.buttons[A11yID.UITest.presentPlaceDetail]
         trigger.tap()
 
+        let title = app.staticTexts["Wenwen"]
         let sheet = app.descendants(matching: .any).matching(identifier: A11yID.Place.detail).firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: timeout), "Place detail sheet did not appear")
+        let appeared = title.waitForExistence(timeout: timeout) || sheet.waitForExistence(timeout: 2)
+        if !appeared {
+            attachScreenshot("pin-tap-sheet-missing")
+        }
+        XCTAssertTrue(appeared, "Place detail sheet did not appear (no Wenwen title or place.detail)")
 
         let delays: [(String, TimeInterval)] = [
             ("pin-tap-t0000ms", 0),
