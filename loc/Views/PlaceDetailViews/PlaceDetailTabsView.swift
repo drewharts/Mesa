@@ -52,7 +52,38 @@ struct PlaceDetailTabsView: View {
     @StateObject private var saveBanner = CitySaveBannerViewModel()
     
     var body: some View {
-        VStack(spacing: 0) {
+        // Keep ScrollView as the root so the sheet's .scrolls interaction sizes
+        // the visible viewport to the detent. A VStack sibling header is laid out
+        // against the full presentation container and sits above the peek.
+        // safeAreaInset pins the title row to the top of that visible viewport.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 5) {
+                infoRow
+
+                PlacePhotosView(
+                    viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
+                    onPhotoTapped: onPhotoTapped,
+                    layout: .horizontal
+                )
+                .padding(.bottom, 12)
+
+                aboutContent
+                    .transaction { $0.animation = nil }
+
+                if viewModel.postsViewModel.hasPosts {
+                    PlacePostsView(
+                        viewModel: viewModel.postsViewModel,
+                        onAddPost: onAddReview,
+                        showsComposer: false
+                    )
+                    .environmentObject(selectedPlaceVM)
+                    .environmentObject(userProfileNavigationVM)
+                }
+            }
+            .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+            .padding(.top, 5)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 headerRow
                 if let message = saveBanner.message {
@@ -70,34 +101,6 @@ struct PlaceDetailTabsView: View {
             .accessibilityIdentifier("place.detail.header")
             .modifier(TabSheetHeaderDragModifier(controller: tabSheetDrag))
             .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
-                    infoRow
-
-                    PlacePhotosView(
-                        viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
-                        onPhotoTapped: onPhotoTapped,
-                        layout: .horizontal
-                    )
-                    .padding(.bottom, 12)
-
-                    aboutContent
-                        .transaction { $0.animation = nil }
-
-                    if viewModel.postsViewModel.hasPosts {
-                        PlacePostsView(
-                            viewModel: viewModel.postsViewModel,
-                            onAddPost: onAddReview,
-                            showsComposer: false
-                        )
-                        .environmentObject(selectedPlaceVM)
-                        .environmentObject(userProfileNavigationVM)
-                    }
-                }
-                .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
-                .padding(.top, 5)
-            }
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
