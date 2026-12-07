@@ -57,6 +57,11 @@ class PlacePostsViewModel: ObservableObject {
     // MARK: - Setup
     private func setupObservers() {
         observeHighlightedPost()
+        // PlacePostView observes this VM, but the photos live on photosVM.
+        // Forward so the 4:5 media cell leaves the shimmer when images arrive.
+        photosVM.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     /// Observes deep link notifications to highlight specific posts.
