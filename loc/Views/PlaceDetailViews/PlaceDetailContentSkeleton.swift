@@ -17,19 +17,17 @@ struct PlaceDetailContentSkeleton: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                Section {
-                    VStack(alignment: .leading, spacing: 5) {
-                        infoPlaceholder
-                        photoStripPlaceholder
-                        aboutPlaceholder
-                    }
-                    .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
-                    .padding(.top, 5)
-                } header: {
-                    header
-                }
+            VStack(alignment: .leading, spacing: 5) {
+                infoPlaceholder
+                photoStripPlaceholder
+                aboutPlaceholder
             }
+            .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+            .padding(.top, 5)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header
+                .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationBarTitleDisplayMode(.inline)
