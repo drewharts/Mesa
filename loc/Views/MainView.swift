@@ -126,6 +126,19 @@ struct MainView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(.leading, 8)
                     .padding(.bottom, 100)
+
+                    Button {
+                        UITestPlaceDetailHook.presentSecondFixture(selectedPlaceVM: selectedPlaceVM)
+                    } label: {
+                        Color.clear
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("uitest.presentSecondPlaceDetail")
+                    .accessibilityLabel("Present second place detail")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 8)
+                    .padding(.bottom, 100)
                 }
             }
             .navigationBarHidden(true)

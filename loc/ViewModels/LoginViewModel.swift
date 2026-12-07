@@ -154,7 +154,11 @@ class LoginViewModel: ObservableObject {
         let env = ProcessInfo.processInfo.environment
         guard let email = env["UITEST_EMAIL"], !email.isEmpty,
               let password = env["UITEST_PASSWORD"], !password.isEmpty else { return }
-        UIView.setAnimationsEnabled(false) // keeps XCUITest idle detection from timing out on busy CI simulators
+        // Keep animations off for ordinary UI tests so idle detection does not time out on CI.
+        // The pin-tap animation capture sets UITEST_ENABLE_ANIMATIONS=1 to record the real motion.
+        if env["UITEST_ENABLE_ANIMATIONS"] != "1" {
+            UIView.setAnimationsEnabled(false)
+        }
         signInWithEmailForUITests(email: email, password: password, userSession: userSession)
     }
     #endif

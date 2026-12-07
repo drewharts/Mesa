@@ -29,6 +29,7 @@ enum A11yID {
 
     enum UITest {
         static let presentPlaceDetail = "uitest.presentPlaceDetail"
+        static let presentSecondPlaceDetail = "uitest.presentSecondPlaceDetail"
     }
 
     enum Explore {

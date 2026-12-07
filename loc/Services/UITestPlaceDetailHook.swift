@@ -34,4 +34,21 @@ enum UITestPlaceDetailHook {
         selectedPlaceVM.isDetailSheetPresented = true
         #endif
     }
+
+    /// Selects a different fixture place without dismissing the sheet (same path as tapping a second pin).
+    @MainActor
+    static func presentSecondFixture(selectedPlaceVM: SelectedPlaceViewModel) {
+        #if DEBUG
+        var place = DetailPlace()
+        place.name = "Lilia"
+        place.description = "A pasta-focused restaurant in Williamsburg."
+        place.rating = 4.6
+        place.userRatingsTotal = 1200
+        place.categories = ["Restaurant"]
+        place.websiteUrl = "https://example.com/lilia"
+        place.phone = "555-0101"
+        selectedPlaceVM.selectPlace(place, shouldAnimateMap: false)
+        selectedPlaceVM.isDetailSheetPresented = true
+        #endif
+    }
 }
