@@ -3,9 +3,10 @@
 //  locUITests
 //
 //  Presents the map-tab place detail sheet with animations ON, then swaps to a
-//  second place while the sheet is open. Paired with ci/record_pin_tap_anim.sh,
-//  which records the simulator during this test. Skips unless the CI test
-//  account is set. Does not replace MesaPinTapSheetTests (animations off).
+//  second place while the sheet is open. A background thread captures screen
+//  frames during tap() (which waits for the app to idle) so the animation is
+//  visible even when simctl recordVideo is pointed at the wrong simulator.
+//  Skips unless the CI test account is set. Does not replace MesaPinTapSheetTests.
 //
 
 import XCTest
@@ -36,26 +37,29 @@ final class MesaPinTapAnimationTests: XCTestCase {
         let second = app.buttons[A11yID.UITest.presentSecondPlaceDetail]
         XCTAssertTrue(second.waitForExistence(timeout: timeout), "Second-place trigger did not appear")
 
-        // Let the recorder settle on the idle map before the first present.
         Thread.sleep(forTimeInterval: 0.8)
+
+        let firstFrames = FrameRecorder()
+        firstFrames.start()
+        Thread.sleep(forTimeInterval: 0.15)
         first.tap()
+        Thread.sleep(forTimeInterval: 0.4)
+        firstFrames.stopAndAttach(to: self, prefix: "first-pin")
 
         let title = placeTitle()
-        let appeared = title.waitForExistence(timeout: timeout)
-        XCTAssertTrue(appeared, "Place detail title did not appear after the first present")
-        Thread.sleep(forTimeInterval: 1.6)
+        XCTAssertTrue(title.waitForExistence(timeout: timeout), "Place detail title did not appear after the first present")
 
-        // Prefer a real second map annotation if one is hittable; otherwise use the hook.
+        Thread.sleep(forTimeInterval: 0.4)
+
+        let secondFrames = FrameRecorder()
+        secondFrames.start()
+        Thread.sleep(forTimeInterval: 0.15)
         let tappedRealPin = tapAnotherVisibleAnnotation()
         if !tappedRealPin {
             second.tap()
         }
-        Thread.sleep(forTimeInterval: 1.6)
-
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = tappedRealPin ? "pin-anim-after-second-annotation" : "pin-anim-after-second-hook"
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        Thread.sleep(forTimeInterval: 0.4)
+        secondFrames.stopAndAttach(to: self, prefix: tappedRealPin ? "second-annotation" : "second-hook")
     }
 
     private func placeTitle() -> XCUIElement {
@@ -85,7 +89,6 @@ final class MesaPinTapAnimationTests: XCTestCase {
             if hooks.contains(id) { continue }
             if label == "Wenwen" || label == "Present place detail" || label == "Present second place detail" { continue }
             let frame = el.frame
-            // Annotations sit in the map above the peek (~0.29 of height).
             guard frame.minY > 80, frame.maxY < app.frame.height * 0.65, frame.width < 80, frame.height < 80 else {
                 continue
             }
@@ -93,5 +96,74 @@ final class MesaPinTapAnimationTests: XCTestCase {
             return true
         }
         return false
+    }
+}
+
+/// Captures XCUIScreen screenshots on a background thread so frames keep coming
+/// while `tap()` waits for in-flight animations to idle.
+private final class FrameRecorder {
+    private let lock = NSLock()
+    private var frames: [(offset: TimeInterval, image: XCUIScreenshot)] = []
+    private var origin: TimeInterval = 0
+    private var running = false
+    private var thread: Thread?
+
+    func start() {
+        lock.lock()
+        running = true
+        frames.removeAll()
+        origin = ProcessInfo.processInfo.systemUptime
+        lock.unlock()
+        let thread = Thread { [weak self] in
+            guard let self else { return }
+            while true {
+                self.lock.lock()
+                let keepGoing = self.running
+                let origin = self.origin
+                self.lock.unlock()
+                if !keepGoing { break }
+                let shot = XCUIScreen.main.screenshot()
+                let t = ProcessInfo.processInfo.systemUptime - origin
+                self.lock.lock()
+                if self.running {
+                    self.frames.append((t, shot))
+                }
+                self.lock.unlock()
+                Thread.sleep(forTimeInterval: 1.0 / 30.0)
+            }
+        }
+        thread.qualityOfService = .userInteractive
+        self.thread = thread
+        thread.start()
+    }
+
+    func stopAndAttach(to test: XCTestCase, prefix: String) {
+        lock.lock()
+        running = false
+        lock.unlock()
+        thread?.join()
+        thread = nil
+        lock.lock()
+        let captured = frames
+        frames.removeAll()
+        lock.unlock()
+        for (i, frame) in captured.enumerated() {
+            let attachment = XCTAttachment(screenshot: frame.image)
+            attachment.name = String(format: "%@-t%06.3fs-%03d", prefix, frame.offset, i)
+            attachment.lifetime = .keepAlways
+            test.add(attachment)
+        }
+        let summary = XCTAttachment(string: "\(prefix): \(captured.count) frames, last t=\(captured.last?.offset ?? 0)")
+        summary.name = "\(prefix)-summary"
+        summary.lifetime = .keepAlways
+        test.add(summary)
+    }
+}
+
+private extension Thread {
+    func join() {
+        while !isFinished {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
     }
 }

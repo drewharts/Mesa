@@ -79,6 +79,11 @@ wait "$REC_PID" 2>/dev/null || true
 xcrun simctl io "$SIM" screenshot "$OUT/post-record.png" || true
 echo "=== booted devices after test ==="
 xcrun simctl list devices | grep -i booted || true
+if [ -d "$RESULT" ]; then
+  mkdir -p "$OUT/attachments"
+  xcrun xcresulttool export attachments --path "$RESULT" --output-path "$OUT/attachments" || true
+  ls -R "$OUT/attachments" | head -80 || true
+fi
 echo "=== test log tail ==="
 tail -n 30 "$LOG" || true
 echo "=== video ==="
