@@ -53,11 +53,12 @@ struct PlaceDetailTabsView: View {
     
     var body: some View {
         // The sheet's .scrolls interaction sizes a root ScrollView to the
-        // detent, which is the only layout box with the correct peek width.
-        // The title row is a top safeAreaInset so dragging it resizes the
-        // sheet instead of scrolling. containerRelativeFrame(.horizontal)
-        // pins that inset to the container width; without it the inset is
-        // proposed a width equal to the area above the peek and shifts left.
+        // detent. The title row is a top safeAreaInset so dragging it resizes
+        // the sheet instead of scrolling. Views outside that ScrollView
+        // content box are proposed a width equal to the area above the peek
+        // (a height). containerRelativeFrame(.horizontal) on the inset and
+        // on the scroll content refuses that proposal; putting it on the
+        // ScrollView itself reflows the peek.
         ScrollView {
             VStack(alignment: .leading, spacing: 5) {
                 infoRow
@@ -84,6 +85,7 @@ struct PlaceDetailTabsView: View {
             }
             .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
             .padding(.top, 5)
+            .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -105,7 +107,6 @@ struct PlaceDetailTabsView: View {
             .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
             .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
-        .containerRelativeFrame(.horizontal, alignment: .topLeading)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             viewModel.onAppear()
