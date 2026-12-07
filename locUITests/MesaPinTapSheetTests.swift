@@ -51,6 +51,16 @@ final class MesaPinTapSheetTests: XCTestCase {
             app.frame.height * 0.5,
             "Title should be visible in the peek from the first frame (title \(titleFrame), screen \(app.frame))"
         )
+        XCTAssertGreaterThanOrEqual(
+            titleFrame.minX,
+            app.frame.minX - 8,
+            "Title should not be clipped off the leading edge (title \(titleFrame), screen \(app.frame))"
+        )
+        XCTAssertGreaterThan(
+            titleFrame.maxX,
+            app.frame.minX + 80,
+            "Title should have a visible width on screen (title \(titleFrame), screen \(app.frame))"
+        )
         XCTAssertTrue(placeTitle().isHittable, "Title should be hittable in the peek from the first frame")
 
         let delays: [(String, TimeInterval)] = [
