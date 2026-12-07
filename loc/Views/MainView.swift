@@ -163,8 +163,10 @@ struct MainView: View {
                 sheetContent(for: sheetType)
             }
             .onChange(of: presentationService.activeSheet) { _, newSheet in
-                // Reset on dismiss so the next present is already at the pin peek (not leftover .large).
-                if newSheet == .placeDetail || newSheet == nil {
+                // Reset only on dismiss so the next present starts at the pin peek.
+                // Do not assign the detent when becoming .placeDetail — that restarts
+                // a second sheet animation mid-presentation.
+                if newSheet == nil {
                     placeDetailDetent = PlaceDetailSheetDetent.pin.presentationDetent
                 }
             }
@@ -362,10 +364,6 @@ struct MainView: View {
             .presentationBackground(Color(.systemBackground))
             .presentationBackgroundInteraction(.enabled(upThrough: PlaceDetailSheetDetent.large.presentationDetent))
             .interactiveDismissDisabled(false)
-            .transaction { $0.animation = .placeOpen }
-            .onAppear {
-                placeDetailDetent = PlaceDetailSheetDetent.pin.presentationDetent
-            }
     }
 
     /// External place selection sheet content.

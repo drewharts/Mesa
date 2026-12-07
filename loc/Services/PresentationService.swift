@@ -80,13 +80,24 @@ class PresentationService: ObservableObject {
             delay = max(0, dismissDuration - Date().timeIntervalSince(lastDismissAt))
         }
         guard delay > 0.01 else {
-            withAnimation(.placeOpen) { present(sheet) }
+            presentSheet(sheet)
             return
         }
         pendingTransition = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard let self, !Task.isCancelled, self.activeSheet == nil else { return }
-            withAnimation(.placeOpen) { self.present(sheet) }
+            self.presentSheet(sheet)
+        }
+    }
+
+    /// Presents `sheet`, using the shared spring only when it is not the map
+    /// place-detail sheet. Place detail uses the system sheet animation alone —
+    /// a custom spring plus mid-present detent writes made the sheet overshoot.
+    private func presentSheet(_ sheet: AppSheetType) {
+        if sheet == .placeDetail {
+            present(sheet)
+        } else {
+            withAnimation(.placeOpen) { present(sheet) }
         }
     }
 
