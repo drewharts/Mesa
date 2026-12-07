@@ -105,6 +105,7 @@ struct PlaceDetailTabsView: View {
             .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
             .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
+        .containerRelativeFrame(.horizontal, alignment: .topLeading)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             viewModel.onAppear()
