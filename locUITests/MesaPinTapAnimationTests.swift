@@ -108,6 +108,14 @@ private final class FrameRecorder {
     private var running = false
     private var thread: Thread?
 
+    static func frameDirectory() -> URL? {
+        let env = ProcessInfo.processInfo.environment
+        guard let raw = env["PIN_ANIM_FRAME_DIR"], !raw.isEmpty else { return nil }
+        let url = URL(fileURLWithPath: raw, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     func start() {
         lock.lock()
         running = true
@@ -147,16 +155,33 @@ private final class FrameRecorder {
         let captured = frames
         frames.removeAll()
         lock.unlock()
+        let outDir = FrameRecorder.frameDirectory()
+        var written = 0
         for (i, frame) in captured.enumerated() {
+            let name = String(format: "%@-t%06.3fs-%03d", prefix, frame.offset, i)
             let attachment = XCTAttachment(screenshot: frame.image)
-            attachment.name = String(format: "%@-t%06.3fs-%03d", prefix, frame.offset, i)
+            attachment.name = name
             attachment.lifetime = .keepAlways
             test.add(attachment)
+            if let outDir {
+                let url = outDir.appendingPathComponent("\(name).png")
+                do {
+                    try frame.image.pngRepresentation.write(to: url)
+                    written += 1
+                } catch {
+                    // Keep going; attachments are the fallback.
+                }
+            }
         }
-        let summary = XCTAttachment(string: "\(prefix): \(captured.count) frames, last t=\(captured.last?.offset ?? 0)")
+        let summaryText = "\(prefix): \(captured.count) frames, wrote \(written) pngs to \(outDir?.path ?? "nil"), last t=\(captured.last?.offset ?? 0)"
+        let summary = XCTAttachment(string: summaryText)
         summary.name = "\(prefix)-summary"
         summary.lifetime = .keepAlways
         test.add(summary)
+        if let outDir {
+            let url = outDir.appendingPathComponent("\(prefix)-summary.txt")
+            try? summaryText.write(to: url, atomically: true, encoding: .utf8)
+        }
     }
 }
 
