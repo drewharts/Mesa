@@ -29,6 +29,7 @@ struct PlaceDetailContentSkeleton: View {
             header
                 .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
+        .containerRelativeFrame(.horizontal, alignment: .topLeading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityLabel("Loading place")
