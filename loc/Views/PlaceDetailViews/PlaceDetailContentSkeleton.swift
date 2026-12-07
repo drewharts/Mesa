@@ -24,12 +24,12 @@ struct PlaceDetailContentSkeleton: View {
             }
             .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
             .padding(.top, 5)
+            .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             header
                 .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
-        .containerRelativeFrame(.horizontal, alignment: .topLeading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityLabel("Loading place")
