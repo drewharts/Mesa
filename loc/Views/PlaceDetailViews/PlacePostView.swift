@@ -94,6 +94,11 @@ struct PlacePostView: View {
                 viewModel.clearAutoOpenComments()
             }
         }
+        .task(id: post.id) {
+            if hasMedia, loadingState == .idle {
+                viewModel.reloadPhotos(for: post)
+            }
+        }
     }
     
     // MARK: - Header Section
