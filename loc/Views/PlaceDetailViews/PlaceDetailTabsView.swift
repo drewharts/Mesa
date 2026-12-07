@@ -52,51 +52,58 @@ struct PlaceDetailTabsView: View {
     @StateObject private var saveBanner = CitySaveBannerViewModel()
     
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                headerRow
-                if let message = saveBanner.message {
-                    quickSaveBannerView(message)
-                }
-            }
-            .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
-            .padding(.top, PlaceDetailSheetHeaderMetrics.topPadding)
-            .padding(.bottom, PlaceDetailSheetHeaderMetrics.bottomPadding)
-            .frame(minHeight: PlaceDetailSheetHeaderMetrics.topPadding + PlaceDetailSheetHeaderMetrics.minRowHeight)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.systemBackground))
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("place.detail.header")
-            .modifier(TabSheetHeaderDragModifier(controller: tabSheetDrag))
-            .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
+        // The header has to live in the ScrollView the sheet sizes to the
+        // detent. A sibling VStack header is proposed a width equal to the
+        // area above the peek (~0.71 * screen height) and is shifted off
+        // the leading edge. A pinned section header stays fixed at the
+        // top of that correctly sized ScrollView.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                Section {
+                    VStack(alignment: .leading, spacing: 5) {
+                        infoRow
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
-                    infoRow
-
-                    PlacePhotosView(
-                        viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
-                        onPhotoTapped: onPhotoTapped,
-                        layout: .horizontal
-                    )
-                    .padding(.bottom, 12)
-
-                    aboutContent
-                        .transaction { $0.animation = nil }
-
-                    if viewModel.postsViewModel.hasPosts {
-                        PlacePostsView(
-                            viewModel: viewModel.postsViewModel,
-                            onAddPost: onAddReview,
-                            showsComposer: false
+                        PlacePhotosView(
+                            viewModel: viewModel.aboutTabViewModel.placePhotosViewModel,
+                            onPhotoTapped: onPhotoTapped,
+                            layout: .horizontal
                         )
-                        .environmentObject(selectedPlaceVM)
-                        .environmentObject(userProfileNavigationVM)
+                        .padding(.bottom, 12)
+
+                        aboutContent
+                            .transaction { $0.animation = nil }
+
+                        if viewModel.postsViewModel.hasPosts {
+                            PlacePostsView(
+                                viewModel: viewModel.postsViewModel,
+                                onAddPost: onAddReview,
+                                showsComposer: false
+                            )
+                            .environmentObject(selectedPlaceVM)
+                            .environmentObject(userProfileNavigationVM)
+                        }
                     }
+                    .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+                    .padding(.top, 5)
+                } header: {
+                    VStack(alignment: .leading, spacing: 0) {
+                        headerRow
+                        if let message = saveBanner.message {
+                            quickSaveBannerView(message)
+                        }
+                    }
+                    .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+                    .padding(.top, PlaceDetailSheetHeaderMetrics.topPadding)
+                    .padding(.bottom, PlaceDetailSheetHeaderMetrics.bottomPadding)
+                    .frame(minHeight: PlaceDetailSheetHeaderMetrics.topPadding + PlaceDetailSheetHeaderMetrics.minRowHeight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.systemBackground))
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("place.detail.header")
+                    .modifier(TabSheetHeaderDragModifier(controller: tabSheetDrag))
+                    .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
                 }
-                .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
-                .padding(.top, 5)
             }
         }
         .navigationBarTitleDisplayMode(.inline)

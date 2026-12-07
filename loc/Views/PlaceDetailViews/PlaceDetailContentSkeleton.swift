@@ -16,16 +16,19 @@ struct PlaceDetailContentSkeleton: View {
     @Environment(\.placeSheetDetentController) private var placeSheetDetent
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
-                    infoPlaceholder
-                    photoStripPlaceholder
-                    aboutPlaceholder
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                Section {
+                    VStack(alignment: .leading, spacing: 5) {
+                        infoPlaceholder
+                        photoStripPlaceholder
+                        aboutPlaceholder
+                    }
+                    .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+                    .padding(.top, 5)
+                } header: {
+                    header
                 }
-                .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
-                .padding(.top, 5)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
