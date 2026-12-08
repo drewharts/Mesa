@@ -21,6 +21,8 @@ struct PlaceDetailTabsView: View {
     @EnvironmentObject var userProfileNavigationVM: UserProfileNavigationViewModel
     @EnvironmentObject var userSession: UserSession
     @EnvironmentObject var detailPlaceViewModel: DetailPlaceViewModel
+    @Environment(\.tabSheetDragController) private var tabSheetDrag
+    @Environment(\.placeSheetDetentController) private var placeSheetDetent
 
     @Binding var showNoPhoneNumberAlert: Bool
     let onPhotoTapped: ([String], Int) -> Void  // URLs instead of UIImages
@@ -50,12 +52,15 @@ struct PlaceDetailTabsView: View {
     @StateObject private var saveBanner = CitySaveBannerViewModel()
     
     var body: some View {
+        // The sheet's .scrolls interaction sizes a root ScrollView to the
+        // detent. The title row is a top safeAreaInset so dragging it resizes
+        // the sheet instead of scrolling. Views outside that ScrollView
+        // content box are proposed a width equal to the area above the peek
+        // (a height). containerRelativeFrame(.horizontal) on the inset and
+        // on the scroll content refuses that proposal; putting it on the
+        // ScrollView itself reflows the peek.
         ScrollView {
             VStack(alignment: .leading, spacing: 5) {
-                headerRow
-                if let message = saveBanner.message {
-                    quickSaveBannerView(message)
-                }
                 infoRow
 
                 PlacePhotosView(
@@ -78,8 +83,29 @@ struct PlaceDetailTabsView: View {
                     .environmentObject(userProfileNavigationVM)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
+            .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+            .padding(.top, 5)
+            .containerRelativeFrame(.horizontal, alignment: .topLeading)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                headerRow
+                if let message = saveBanner.message {
+                    quickSaveBannerView(message)
+                }
+            }
+            .padding(.horizontal, PlaceDetailSheetHeaderMetrics.horizontalPadding)
+            .padding(.top, PlaceDetailSheetHeaderMetrics.topPadding)
+            .padding(.bottom, PlaceDetailSheetHeaderMetrics.bottomPadding)
+            .frame(minHeight: PlaceDetailSheetHeaderMetrics.topPadding + PlaceDetailSheetHeaderMetrics.minRowHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.systemBackground))
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("place.detail.header")
+            .modifier(TabSheetHeaderDragModifier(controller: tabSheetDrag))
+            .modifier(PlaceSheetHeaderDragModifier(controller: placeSheetDetent))
+            .containerRelativeFrame(.horizontal, alignment: .topLeading)
         }
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -187,18 +213,18 @@ struct PlaceDetailTabsView: View {
                 .padding(.top, 2)
             }
 
-            Button(action: {
-                viewModel.openGoogleMaps()
-            }) {
-                Text(viewModel.placeName)
-                    .font(.largeTitle)
-                    .fontWeight(.bold)
-                    .foregroundColor(.black)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
+            Text(viewModel.placeName)
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .foregroundColor(.black)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { viewModel.openGoogleMaps() }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("place.detail.title")
+                .accessibilityLabel(viewModel.placeName)
 
             if viewModel.isDroppedPin {
                 Button(action: { onCreatePlace?() }) {
@@ -229,7 +255,6 @@ struct PlaceDetailTabsView: View {
                     .padding(.top, 2)
             }
         }
-        .padding(.bottom, 3)
     }
     
     // MARK: - One-tap save (city list)

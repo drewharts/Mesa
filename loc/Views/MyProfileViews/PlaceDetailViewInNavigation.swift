@@ -51,8 +51,7 @@ struct PlaceDetailViewInNavigation: View {
     var body: some View {
         Group {
             if viewModel.isLoading {
-                PlaceDetailSkeletonView()
-                    .overlay(alignment: .topLeading) { loadingBackButton }
+                PlaceDetailSkeletonView(onBack: goBack)
             } else if let error = viewModel.loadError {
                 VStack(spacing: 16) {
                     Text("Error loading place")
@@ -111,21 +110,6 @@ struct PlaceDetailViewInNavigation: View {
         .onChange(of: ownership.stack.top) { _, _ in
             reconcileSelection()
         }
-    }
-
-    /// Back chevron while the place loads (the title row is not on screen yet).
-    private var loadingBackButton: some View {
-        Button(action: goBack) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundColor(.primary)
-                .frame(width: 32, height: 34)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Back")
-        .accessibilityIdentifier("place.detail.back")
-        .padding(.leading, 24)
-        .padding(.top, 6)
     }
 
     /// Clears the shared selection when this page was popped and no other place page or detail sheet shows that place.

@@ -7,6 +7,7 @@ name: Checks
 #   unit-tests  xcodebuild test -only-testing:locTests (compiles app + tests: catches isolation,
 #               wrong-type methods, missing annotations)
 #   ui-smoke    XCUITest smoke + screenshots; NON-BLOCKING (continue-on-error)
+#   pin-anim    Simulator video of a pin-tap + second-pin swap with animations on; NON-BLOCKING
 # testflight.yml calls this workflow (workflow_call) and gates the upload on the four blocking jobs.
 on:
   push:
@@ -165,20 +166,27 @@ jobs:
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
         run: bash ci/run_ui_tests.sh MesaSignedInFlowTests signed-in "${{ steps.setup.outputs.simulator-id }}"
+      - name: Run pin-tap sheet screenshots
+        id: pin_tap
+        if: always()
+        env:
+          TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+          TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+        run: bash ci/run_ui_tests.sh MesaPinTapSheetTests pin-tap "${{ steps.setup.outputs.simulator-id }}"
       - name: Failing tests
         if: failure()
         run: |
-          for b in signed-out signed-in; do
+          for b in signed-out signed-in pin-tap; do
             [ -d "$RUNNER_TEMP/ui-$b.xcresult" ] && python3 ci/print_xcresult_failures.py "$RUNNER_TEMP/ui-$b.xcresult" || true
           done
       - name: Export screenshots
         if: always()
         run: |
           mkdir -p screenshots
-          for b in signed-out signed-in; do
+          for b in signed-out signed-in pin-tap; do
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui-$b.xcresult" --output-path "screenshots/$b" || true
           done
-          ls -R screenshots | head -40
+          ls -R screenshots | head -80
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -192,7 +200,44 @@ jobs:
           path: |
             ${{ runner.temp }}/ui-signed-out.xcresult
             ${{ runner.temp }}/ui-signed-in.xcresult
+            ${{ runner.temp }}/ui-pin-tap.xcresult
           if-no-files-found: ignore
+      - name: Clean up
+        if: always()
+        run: rm -f Secrets.xcconfig
+
+  pin-anim:
+    # Same gate as ui-smoke: skip on a testflight.yml call that opted out, run on dispatch.
+    if: ${{ toJSON(inputs.include_ui_smoke) != 'false' }}
+    runs-on: macos-26
+    timeout-minutes: 35
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-ci-setup
+        id: setup
+        with:
+          gms-api-key: ${{ secrets.GMS_API_KEY || 'DUMMY_GMS_API_KEY' }}
+          posthog-api-key: ""
+      - name: Boot simulator
+        run: |
+          SIM="${{ steps.setup.outputs.simulator-id }}"
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl launch "$SIM" com.apple.Preferences || true
+          sleep 10
+          xcrun simctl terminate "$SIM" com.apple.Preferences || true
+      - name: Record pin-tap animation
+        env:
+          TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+          TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+        run: bash ci/record_pin_tap_anim.sh "${{ steps.setup.outputs.simulator-id }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pin-tap-anim
+          path: pin-tap-anim
+          if-no-files-found: warn
       - name: Clean up
         if: always()
         run: rm -f Secrets.xcconfig

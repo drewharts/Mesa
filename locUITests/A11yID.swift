@@ -21,6 +21,17 @@ enum A11yID {
         static let profile = "tab.profile"
     }
 
+    enum Place {
+        static let detail = "place.detail"
+        static let header = "place.detail.header"
+        static let title = "place.detail.title"
+    }
+
+    enum UITest {
+        static let presentPlaceDetail = "uitest.presentPlaceDetail"
+        static let presentSecondPlaceDetail = "uitest.presentSecondPlaceDetail"
+    }
+
     enum Explore {
         static let city = "explore.city"
         static let list = "explore.list"

@@ -16,6 +16,9 @@ final class TabSheetViewModel: ObservableObject {
 
     @Published private(set) var detent: TabSheetDetent = .large
 
+    /// Live finger translation while a header drag is in progress (positive is down). Zero when idle.
+    @Published private(set) var dragTranslation: CGFloat = 0
+
     /// Header of the destination pushed on the active tab (nil at the tab's root); the sheet's strip shows it.
     @Published private(set) var pushedHeader: TabSheetHeader?
 
@@ -29,11 +32,23 @@ final class TabSheetViewModel: ObservableObject {
         pushedHeader = header
     }
 
+    /// Updates the in-flight drag offset that the sheet subtracts from its resting height.
+    func setDragTranslation(_ value: CGFloat) {
+        if dragTranslation != value { dragTranslation = value }
+    }
+
+    /// Clears the live translation and settles on a detent. Returns whether the sheet should dismiss.
+    func finishDrag(translation: CGFloat, predictedTranslation: CGFloat, containerHeight: CGFloat) -> Bool {
+        dragTranslation = 0
+        return settle(afterDragTranslation: translation, predictedTranslation: predictedTranslation, containerHeight: containerHeight)
+    }
+
     // MARK: - Detent Changes
 
     /// Opens the sheet at the height its tab starts at: the Explore root at about 60% of the screen, other tabs at large.
     func present(for tab: AppTab) {
         detentBeforeLowering = nil
+        dragTranslation = 0
         detent = tab == .explore ? .root : .large
     }
 

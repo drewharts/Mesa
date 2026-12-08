@@ -38,13 +38,13 @@ struct PlaceDetailView: View {
     var body: some View { analyticsBody.analyticsScreen("Place") }
 
     @ViewBuilder private var analyticsBody: some View {
-        NavigationView {
-            ZStack {
-                mainContent
-                photoGalleryOverlay
-            }
-            .navigationBarHidden(true)
+        ZStack {
+            mainContent
+            photoGalleryOverlay
         }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("place.detail")
     }
 
     // MARK: - Subviews
@@ -64,8 +64,10 @@ struct PlaceDetailView: View {
                 loadingView
             }
         }
-        .frame(maxWidth: .infinity)
-        .ignoresSafeArea(edges: [.bottom, .horizontal])
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(.systemBackground))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("place.detail")
         .onAppear(perform: handleAppear)
         .alert(isPresented: $showNoPhoneNumberAlert) {
             noPhoneNumberAlert
@@ -100,87 +102,16 @@ struct PlaceDetailView: View {
         ))
     }
 
-    /// Loading indicator shown when no place is selected yet.
+    /// Loading indicator shown when no place is selected yet. Same layout as the loaded
+    /// place page so the sheet does not reflow when the place arrives.
     private var loadingView: some View {
-        SkeletonList(rows: 4)
-            .padding(.top, 16)
+        PlaceDetailContentSkeleton(title: nil)
     }
 
-    /// Loading view that shows place name while full details are loading.
+    /// Loading view that reserves the same header, hours, and photo-strip space as
+    /// `PlaceDetailTabsView`, so content crossfades in place instead of shoving down.
     private func placeLoadingView(place: DetailPlace) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 5) {
-                // Header row with place name (matches PlaceDetailTabsView style)
-                HStack(alignment: .center) {
-                    Text(place.displayName)
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .foregroundColor(.black)
-
-                    Spacer()
-
-                    // Placeholder bookmark icon (disabled)
-                    Image(systemName: "bookmark")
-                        .font(.title3)
-                        .foregroundColor(.gray.opacity(0.4))
-                        .frame(width: 32, height: 32)
-
-                    // Placeholder share icon (disabled)
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.title3)
-                        .foregroundColor(.gray.opacity(0.4))
-                        .frame(width: 32, height: 32)
-                }
-                .padding(.bottom, 3)
-
-                // Info row placeholder with shimmer effect
-                HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.gray.opacity(0.2))
-                        .frame(width: 80, height: 16)
-
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(Color.gray.opacity(0.2))
-                        .frame(width: 60, height: 16)
-                }
-                .padding(.bottom, 10)
-
-                // Tab bar placeholder
-                HStack(spacing: 12) {
-                    Text("ABOUT")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.gray.opacity(0.5))
-
-                    Text("FEED")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundColor(.gray.opacity(0.5))
-
-                    Spacer()
-                }
-                .padding(.bottom, 10)
-
-                // Skeleton sized like the About tab (photo strip, info rows) so the sheet
-                // doesn't jump when real content replaces it.
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        SkeletonBlock(width: 140, height: 180, cornerRadius: 12)
-                        SkeletonBlock(width: 140, height: 180, cornerRadius: 12)
-                        SkeletonBlock(height: 180, cornerRadius: 12)
-                    }
-                    SkeletonBlock(height: 18, cornerRadius: 4)
-                    SkeletonBlock(width: 220, height: 18, cornerRadius: 4)
-                    SkeletonBlock(height: 56, cornerRadius: 12)
-                    SkeletonBlock(height: 56, cornerRadius: 12)
-                }
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 360, alignment: .top)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
-        }
-        .navigationBarTitleDisplayMode(.inline)
+        PlaceDetailContentSkeleton(title: place.displayName)
     }
 
     /// The place detail tabs view with all callbacks configured.

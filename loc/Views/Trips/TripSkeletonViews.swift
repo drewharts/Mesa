@@ -107,27 +107,12 @@ struct TripDetailSkeletonView: View {
     }
 }
 
-/// Placeholder matching the place detail sheet (title, info row, photos).
+/// Placeholder matching the place detail sheet (fixed title row, info row, photos).
 struct PlaceDetailSkeletonView: View {
+    var title: String? = nil
+    var onBack: (() -> Void)? = nil
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SkeletonBlock(width: 220, height: 22)
-            SkeletonBlock(width: 160, height: 12)
-            HStack(spacing: 10) {
-                ForEach(0..<4, id: \.self) { _ in
-                    SkeletonBlock(width: 64, height: 32, cornerRadius: 16)
-                }
-            }
-            HStack(spacing: 8) {
-                SkeletonBlock(height: 140, cornerRadius: 12)
-                SkeletonBlock(height: 140, cornerRadius: 12)
-            }
-            SkeletonBlock(height: 12)
-            SkeletonBlock(width: 240, height: 12)
-            Spacer(minLength: 0)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .accessibilityLabel("Loading place")
+        PlaceDetailContentSkeleton(title: title, onBack: onBack)
     }
 }

@@ -43,6 +43,8 @@ struct MainView: View {
     @State private var mapPosition = MapCameraPosition.automatic
     @State private var annotationDisplayMode: AnnotationDisplayMode = .everyone
     @State private var isSatelliteMap: Bool = false
+    /// Resting height of the map-tab place detail sheet. Always reset to the pin peek when that sheet opens.
+    @State private var placeDetailDetent: PresentationDetent = PlaceDetailSheetDetent.pin.presentationDetent
     @Environment(\.tabBarTop) private var tabBarTop
 
     /// Convenience accessor for external content view model.
@@ -110,6 +112,34 @@ struct MainView: View {
                 uiOverlayLayer
 
                 loadingOverlay
+
+                if UITestPlaceDetailHook.isRequested {
+                    Button {
+                        UITestPlaceDetailHook.presentFixture(selectedPlaceVM: selectedPlaceVM)
+                    } label: {
+                        Color.clear
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("uitest.presentPlaceDetail")
+                    .accessibilityLabel("Present place detail")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.leading, 8)
+                    .padding(.bottom, 100)
+
+                    Button {
+                        UITestPlaceDetailHook.presentSecondFixture(selectedPlaceVM: selectedPlaceVM)
+                    } label: {
+                        Color.clear
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("uitest.presentSecondPlaceDetail")
+                    .accessibilityLabel("Present second place detail")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(.trailing, 8)
+                    .padding(.bottom, 100)
+                }
             }
             .navigationBarHidden(true)
             .navigationDestination(isPresented: $userProfileNavigationViewModel.isUserDetailPresented) {
@@ -131,6 +161,14 @@ struct MainView: View {
             // UNIFIED SHEET: Single sheet modifier using PresentationService
             .sheet(item: $presentationService.activeSheet) { sheetType in
                 sheetContent(for: sheetType)
+            }
+            .onChange(of: presentationService.activeSheet) { _, newSheet in
+                // Reset only on dismiss so the next present starts at the pin peek.
+                // Do not assign the detent when becoming .placeDetail — that restarts
+                // a second sheet animation mid-presentation.
+                if newSheet == nil {
+                    placeDetailDetent = PlaceDetailSheetDetent.pin.presentationDetent
+                }
             }
             .onChange(of: userProfileNavigationViewModel.isUserDetailPresented) { oldValue, newValue in
                 // Dismiss sheet when navigating to user profile
@@ -314,13 +352,18 @@ struct MainView: View {
             .environmentObject(detailPlaceViewModel)
             .environmentObject(serviceContainer)
             .environmentObject(dataManager)
-            .presentationDetents([.height(searchCoordinator.minSheetHeight), .height(800)])
-            .presentationContentInteraction(.resizes)
+            .environment(\.placeSheetDetentController, PlaceSheetDetentController(
+                set: { placeDetailDetent = $0.presentationDetent }
+            ))
+            .presentationDetents(
+                PlaceDetailSheetDetent.allPresentationDetents,
+                selection: $placeDetailDetent
+            )
+            .presentationContentInteraction(PlaceDetailSheetDetent.contentInteraction)
             .presentationDragIndicator(.visible)
-            .presentationBackground(Color.clear)
-            .presentationBackgroundInteraction(.enabled(upThrough: .height(800)))
+            .presentationBackground(Color(.systemBackground))
+            .presentationBackgroundInteraction(.enabled(upThrough: PlaceDetailSheetDetent.large.presentationDetent))
             .interactiveDismissDisabled(false)
-            .transaction { $0.animation = .placeOpen }
     }
 
     /// External place selection sheet content.

@@ -40,11 +40,31 @@ class PostPhotosViewModel: ObservableObject {
 
     /// Loads photos for a specific post (loads first 4 initially for performance).
     func loadPostPhotos(for post: PlacePost) {
+        loadPostPhotos(for: post, force: false)
+    }
+
+    /// Loads photos for a specific post (loads first 4 initially for performance).
+    /// Pass `force` to restart after a failure; otherwise an in-flight or finished
+    /// load is left alone so setPosts cannot keep the cell in a loading shimmer.
+    private func loadPostPhotos(for post: PlacePost, force: Bool) {
         let postId = post.id
         guard !post.images.isEmpty else {
             reviewPhotos[postId] = []
             reviewPhotoLoadingStates[postId] = .loaded
             return
+        }
+
+        if !force, let state = reviewPhotoLoadingStates[postId] {
+            switch state {
+            case .loading:
+                return
+            case .loaded where !(reviewPhotos[postId] ?? []).isEmpty:
+                return
+            case .error:
+                return
+            default:
+                break
+            }
         }
 
         reviewPhotoLoadingStates[postId] = .loading
@@ -53,7 +73,13 @@ class PostPhotosViewModel: ObservableObject {
         Task {
             let loadedImages = await loadImagesInParallel(from: initialImageUrls)
             self.reviewPhotos[postId] = loadedImages
-            self.reviewPhotoLoadingStates[postId] = .loaded
+            if loadedImages.isEmpty {
+                self.reviewPhotoLoadingStates[postId] = .error(
+                    NSError(domain: "PostPhotos", code: -1, userInfo: [NSLocalizedDescriptionKey: "Failed to load photos"])
+                )
+            } else {
+                self.reviewPhotoLoadingStates[postId] = .loaded
+            }
         }
     }
 
@@ -92,7 +118,7 @@ class PostPhotosViewModel: ObservableObject {
 
     /// Reloads photos for a specific post.
     func reloadPostPhotos(for post: PlacePost) {
-        loadPostPhotos(for: post)
+        loadPostPhotos(for: post, force: true)
     }
 
     // MARK: - Profile Photos
