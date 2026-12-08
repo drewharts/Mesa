@@ -1,2 +1,3 @@
+- Tapping a map pin opens the place sheet at a small peek and keeps that height while it loads, with a smoother opening animation
 - Dragging the restaurant name at the top of a place sheet now changes the sheet height instead of scrolling the page
-- Tapping a map pin opens the place sheet at a small peek and keeps that height while it loads
+- Review photos no longer stay stuck as a grey box; failed loads show Retry
