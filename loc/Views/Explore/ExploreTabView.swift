@@ -108,18 +108,43 @@ struct ExploreTabView: View {
     // MARK: - Sections
 
     private var featuredSection: some View {
-        VStack(spacing: 16) {
-            ForEach(FeaturedLists.all) { config in
-                ExploreFeaturedCard(
-                    config: config,
-                    photoURLs: viewModel.photos(forListId: config.listId),
-                    isOpening: viewModel.openingListId == config.listId,
-                    onOpen: { Task { await viewModel.openFeatured(config, findTable: false, using: openList) } },
-                    onFindTable: { Task { await viewModel.openFeatured(config, findTable: true, using: openList) } }
-                )
+        let location = locationManager.currentLocation
+        let hero = FeaturedLists.hero(near: location)
+        let others = FeaturedLists.otherCities(near: location)
+        return VStack(alignment: .leading, spacing: 16) {
+            ExploreFeaturedCard(
+                config: hero,
+                photoURLs: viewModel.photos(forListId: hero.listId),
+                isOpening: viewModel.openingListId == hero.listId,
+                onOpen: { Task { await viewModel.openFeatured(hero, findTable: false, using: openList) } },
+                onFindTable: { Task { await viewModel.openFeatured(hero, findTable: true, using: openList) } }
+            )
+            .padding(.horizontal, 16)
+
+            if !others.isEmpty {
+                otherCitiesRow(others)
             }
         }
-        .padding(.horizontal, 16)
+    }
+
+    private func otherCitiesRow(_ others: [FeaturedListConfig]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeaderRow(title: "Other cities")
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(others) { config in
+                        ExploreFeaturedCityCard(
+                            config: config,
+                            photoURLs: viewModel.photos(forListId: config.listId),
+                            isOpening: viewModel.openingListId == config.listId,
+                            onOpen: { Task { await viewModel.openFeatured(config, findTable: false, using: openList) } }
+                        )
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .accessibilityIdentifier("explore.featured.otherCities")
+        }
     }
 
     private var shortcutsRow: some View {

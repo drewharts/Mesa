@@ -419,13 +419,13 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **Known caveats:** Own NavigationStack (ExploreDestination values: list, place, city, profile, tonight); map shows pins while a list is pushed; the sheet rests at medium while a list, Tonight or a place page is on top (ExploreNavigationViewModel.needsLoweredSheet) and at the root detent (about 60% of the screen) at the Explore root. "Popular" is client-ranked (no counts from backend). Needs a signed-in user to load. Shortcut cards share one ID (distinguish by label). Shortcuts open sheets: Tonight, Fresh finds.
 
 ### Featured list card (with Find a table)
-- **Purpose:** Hero card(s) at top of Explore that open a hard-coded featured list, optionally straight into Find a table.
-- **How to reach it:** Explore -> top card (tap card, or its "Find a table" button)
-- **Main views/files:** loc/Views/Explore/ExploreFeaturedCard.swift; loc/Models/FeaturedListConfig.swift (FeaturedLists.all)
-- **ViewModels/services:** ExploreTabViewModel.openFeatured
-- **Accessibility identifiers:** `explore.featured` (loc/Views/Explore/ExploreFeaturedCard.swift:55) (also find-table: explore.featured.findTable)
+- **Purpose:** One location-aware Hardest Tables hero at the top of Explore, plus a thin "Other cities" row for the rest. The hero opens the list, optionally straight into Find a table.
+- **How to reach it:** Explore -> top card (tap card, or its "Find a table" button); or Explore -> Other cities -> city tile
+- **Main views/files:** loc/Views/Explore/ExploreFeaturedCard.swift, ExploreFeaturedCityCard.swift; loc/Models/FeaturedListConfig.swift (`FeaturedLists.all`, `hero(near:)`, `otherCities(near:)`)
+- **ViewModels/services:** ExploreTabViewModel.openFeatured; city is picked with `FeaturedLists.hero(near: locationManager.currentLocation)`
+- **Accessibility identifiers:** `explore.featured` (loc/Views/Explore/ExploreFeaturedCard.swift:55); `explore.featured.findTable`; `explore.featured.otherCities` (ExploreTabView other-cities row); `explore.featured.other` (ExploreFeaturedCityCard.swift)
 - **Backend / Supabase:** place_lists fetch to resolve the list
-- **Known caveats:** Featured list ID is hard-coded; Find a table button only when config.offersFindTable.
+- **Known caveats:** Featured list IDs are hard-coded. The hero is the nearest featured city within 200 km; otherwise NYC. Find a table button only when config.offersFindTable (Austin is false). Location updates can swap the hero. Unit tests: locTests/Models/FeaturedListsPickerTests.swift.
 
 ### Browse by city / city lists
 - **Purpose:** Browse public lists for a city, sorted Popular / Newest / Most places.
