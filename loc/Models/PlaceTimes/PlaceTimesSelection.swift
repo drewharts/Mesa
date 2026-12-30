@@ -110,8 +110,17 @@ struct PlaceTimesSelection: Equatable {
             venueCal.timeZone = venueTimeZone
         }
         let parts = venueCal.dateComponents([.hour, .minute], from: now)
-        let nowMinutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-        let onlyUpcoming = isToday(now: now, calendar: venueCal)
+        // The selected day is stored in the user's calendar; compare calendar dates, not the stored instant,
+        // against the venue's current date.
+        let selectedDay = dateString(calendar: calendar)
+        let venueToday = TableTimeFormat.dateString(now, calendar: venueCal)
+        let venueYesterday = TableTimeFormat.dateString(venueCal.date(byAdding: .day, value: -1, to: now) ?? now, calendar: venueCal)
+        var nowMinutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        var onlyUpcoming = selectedDay == venueToday
+        if venueTimeZone != nil && selectedDay < venueToday {
+            onlyUpcoming = true
+            nowMinutes = selectedDay == venueYesterday ? nowMinutes + 24 * 60 : Int.max
+        }
         var seen = Set<String>()
         return slots
             .compactMap { slot -> (Int, TableSlot)? in
