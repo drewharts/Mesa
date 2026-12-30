@@ -34,16 +34,19 @@ final class PlaceTimesViewModel: ObservableObject {
     private let store: PlaceTimesStore
     private let now: () -> Date
     private let calendar: Calendar
+    private let venueTimeZone: (String) -> TimeZone?
     private var placeId: String?
     private var loadToken = UUID()
     /// The in-place re-fetch started by the last change (tests await it).
     private(set) var loadTask: Task<Void, Never>?
 
-    /// Creates the view model; the clock and calendar are injectable for tests.
-    init(store: PlaceTimesStore = .shared, now: @escaping () -> Date = Date.init, calendar: Calendar = .current) {
+    /// Creates the view model; the clock, calendar and venue time zone lookup are injectable for tests.
+    init(store: PlaceTimesStore = .shared, now: @escaping () -> Date = Date.init, calendar: Calendar = .current,
+         venueTimeZone: @escaping (String) -> TimeZone? = { PlaceTimeZoneCache.shared.timeZone(for: $0) }) {
         self.store = store
         self.now = now
         self.calendar = calendar
+        self.venueTimeZone = venueTimeZone
         self.selection = PlaceTimesSelection.tonight(now: now(), calendar: calendar)
     }
 
@@ -122,7 +125,8 @@ final class PlaceTimesViewModel: ObservableObject {
         do {
             let response = try await store.times(placeId: placeId, selection: requested, forceRefresh: forceRefresh)
             guard token == loadToken else { return }
-            apply(PlaceTimesOutcome.make(from: response, selection: requested, now: now(), calendar: calendar))
+            apply(PlaceTimesOutcome.make(from: response, selection: requested, now: now(), calendar: calendar,
+                                         venueTimeZone: venueTimeZone(placeId)))
         } catch {
             guard token == loadToken else { return }
             let unavailable = (error as? TableAvailabilityError) == .unavailable

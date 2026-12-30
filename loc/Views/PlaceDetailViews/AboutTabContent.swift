@@ -41,6 +41,9 @@ struct AboutTabContent: View {
             // NOTE: CustomPlaceCreatorView moved to PlaceDetailTabsView type row
             // Photos are rendered above this stack (under the hours pill) by PlaceDetailTabsView.
 
+            // Live open tables right at the top when the place supports inline times.
+            PlaceTimesSection(viewModel: placeTimesViewModel)
+
             // Rating, summary, Reserve/Website/Call. Write a Review is placed after Videos.
             if let place = viewModel.place {
                 PlaceInfoSection(
@@ -55,8 +58,6 @@ struct AboutTabContent: View {
                     waitInfo: damnlinesWaitViewModel.info
                 )
             }
-
-            PlaceTimesSection(viewModel: placeTimesViewModel)
 
             PlaceInsightsSection(viewModel: insightsViewModel)
                 .padding(.bottom, 12)

@@ -64,6 +64,31 @@ final class MesaSignedInFlowTests: XCTestCase {
         app.swipeDown(velocity: .fast)
     }
 
+    /// Checks the per-place quick Tables pill on a list tile and the prominent Tables section on a place page.
+    func testPlaceTablesAndQuickLookup() throws {
+        try openCITestList()
+        let quickPill = app.descendants(matching: .any).matching(identifier: "list.tile.tables").firstMatch
+        XCTAssertTrue(quickPill.waitForExistence(timeout: timeout), "list.tile.tables quick-action pill missing on Resy tile")
+        attachScreenshot("list-quick-tables-pill")
+
+        quickPill.tap()
+        let quickSheet = app.descendants(matching: .any).matching(identifier: "quickTables.sheet").firstMatch
+        XCTAssertTrue(quickSheet.waitForExistence(timeout: timeout), "Quick tables sheet did not appear")
+        let sheetTimes = app.descendants(matching: .any).matching(identifier: "place.times").firstMatch
+        XCTAssertTrue(sheetTimes.waitForExistence(timeout: timeout), "place.times did not appear in quick tables sheet")
+        sleep(3) // allow live staging Resy response to render chips
+        attachScreenshot("list-quick-tables-sheet")
+
+        let openPlace = app.descendants(matching: .any).matching(identifier: "quickTables.openPlace").firstMatch
+        XCTAssertTrue(openPlace.waitForExistence(timeout: 10), "quickTables.openPlace button missing")
+        openPlace.tap()
+
+        let detailTimes = app.descendants(matching: .any).matching(identifier: "place.times").firstMatch
+        XCTAssertTrue(detailTimes.waitForExistence(timeout: timeout), "place.times section missing on place detail")
+        sleep(3) // allow live staging Resy response to render chips
+        attachScreenshot("place-detail-tables")
+    }
+
     /// Profile page shows the test user's name.
     func testProfile() throws {
         tap(A11yID.Tab.profile)
