@@ -83,6 +83,12 @@ final class MesaSignedInFlowTests: XCTestCase {
         XCTAssertTrue(openPlace.waitForExistence(timeout: 10), "quickTables.openPlace button missing")
         openPlace.tap()
 
+        let title = app.descendants(matching: .any).matching(identifier: "place.detail.title").firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: timeout), "place detail sheet did not appear")
+        // Expand place detail sheet from medium detent so AboutTabContent (with Tables at top) is visible.
+        title.swipeUp()
+        sleep(1)
+
         let detailTimes = app.descendants(matching: .any).matching(identifier: "place.times").firstMatch
         XCTAssertTrue(detailTimes.waitForExistence(timeout: timeout), "place.times section missing on place detail")
         sleep(3) // allow live staging Resy response to render chips
