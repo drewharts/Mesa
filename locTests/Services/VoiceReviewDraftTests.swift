@@ -56,6 +56,10 @@ final class VoiceReviewDraftTests: XCTestCase {
         XCTAssertNil(VoiceReviewDraft.inferredWouldReturn(from: "The pasta was great and the room was loud."))
     }
 
+    func testContractionExpansion() {
+        XCTAssertEqual(VoiceReviewDraft.tokens("We'll be back"), ["we", "will", "be", "back"])
+    }
+
     func testConflictingSignalsAreNil() {
         XCTAssertNil(VoiceReviewDraft.inferredWouldReturn(from: "I would come back for the pasta but my friend said she'd never go back"))
     }

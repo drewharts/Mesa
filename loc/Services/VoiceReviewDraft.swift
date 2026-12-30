@@ -25,18 +25,12 @@ enum VoiceReviewDraft {
     /// Infers the optional would-return sentiment from explicit phrases only.
     /// Returns nil when nothing explicit was said or the signals conflict, so a wrong guess is never posted silently.
     static func inferredWouldReturn(from transcript: String) -> Bool? {
-        let text = " " + transcript.lowercased()
-            .replacingOccurrences(of: "’", with: "'")
-            .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ") + " "
-
-        let negative = negativePhrases.contains { text.contains(" " + $0 + " ") }
+        let words = tokens(transcript)
+        let negative = negativePhrases.contains { contains(words, $0) }
         let positive = positivePhrases.contains { phrase in
-            guard let range = text.range(of: " " + phrase + " ") else { return false }
-            // "would come back" inside "wouldn't come back" is not positive.
-            let before = text[..<range.lowerBound].split(separator: " ").suffix(1).first.map(String.init) ?? ""
-            return !negators.contains(before)
+            occurrences(words, phrase).contains { start in
+                start == 0 || !negators.contains(words[start - 1])
+            }
         }
         switch (positive, negative) {
         case (true, false): return true
@@ -45,20 +39,47 @@ enum VoiceReviewDraft {
         }
     }
 
-    private static let negators: Set<String> = ["not", "never", "no", "don't", "dont", "wouldn't", "won't", "wouldn't"]
+    /// Lowercased words, apostrophes normalized, common contractions expanded ("we'll" -> "we will").
+    static func tokens(_ transcript: String) -> [String] {
+        let normalized = transcript.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        let raw = normalized
+            .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted)
+            .filter { !$0.isEmpty }
+        return raw.flatMap { word -> [String] in
+            contractions[word] ?? [word]
+        }
+    }
 
-    private static let positivePhrases = [
+    private static let contractions: [String: [String]] = [
+        "we'll": ["we", "will"], "i'll": ["i", "will"], "you'll": ["you", "will"],
+        "they'll": ["they", "will"], "won't": ["will", "not"], "wouldn't": ["would", "not"],
+        "can't": ["can", "not"], "don't": ["do", "not"]
+    ]
+
+    private static func occurrences(_ words: [String], _ phrase: [String]) -> [Int] {
+        guard !phrase.isEmpty, words.count >= phrase.count else { return [] }
+        return (0...(words.count - phrase.count)).filter { Array(words[$0..<($0 + phrase.count)]) == phrase }
+    }
+
+    private static func contains(_ words: [String], _ phrase: [String]) -> Bool {
+        !occurrences(words, phrase).isEmpty
+    }
+
+    private static let negators: Set<String> = ["not", "never", "no"]
+
+    private static func phrases(_ list: [String]) -> [[String]] { list.map { $0.split(separator: " ").map(String.init) } }
+
+    private static let positivePhrases = phrases([
         "would come back", "would go back", "would definitely come back", "would definitely go back",
         "will come back", "will go back", "will be back", "coming back", "going back",
-        "would return", "will return", "definitely return", "can't wait to go back", "cant wait to go back",
-        "volveria", "volveré", "volvere", "je reviendrai", "reviendrai"
-    ]
+        "would return", "will return", "definitely return", "can not wait to go back",
+        "volveria", "volveré", "volvere", "je reviendrai"
+    ])
 
-    private static let negativePhrases = [
-        "wouldn't come back", "wouldn't go back", "would not come back", "would not go back",
-        "won't come back", "won't go back", "will not come back", "will not go back",
-        "wouldn't return", "would not return", "won't return", "will not return",
-        "never coming back", "never going back", "never go back", "never come back", "not coming back",
-        "not going back", "no volveria", "no volveré", "je ne reviendrai pas"
-    ]
+    private static let negativePhrases = phrases([
+        "would not come back", "would not go back", "will not come back", "will not go back",
+        "would not return", "will not return",
+        "never coming back", "never going back", "never go back", "never come back",
+        "not coming back", "not going back", "no volveria", "no volveré", "ne reviendrai pas"
+    ])
 }
