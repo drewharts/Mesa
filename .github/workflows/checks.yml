@@ -222,17 +222,26 @@ jobs:
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
         run: bash ci/run_ui_tests.sh MesaPinTapSheetTests pin-tap "${{ steps.setup.outputs.simulator-id }}"
+      - name: Run hold-to-record voice review flow
+        id: voice_review
+        continue-on-error: true
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && steps.build.outcome == 'success' }}
+        env:
+          MESA_TEST_WITHOUT_BUILDING: "1"
+          TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+          TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+        run: bash ci/run_ui_tests.sh MesaVoiceReviewTests voice-review "${{ steps.setup.outputs.simulator-id }}"
       - name: Failing UI tests
-        if: ${{ !cancelled() && env.RUN_UI == 'true' && (steps.signed_out.outcome == 'failure' || steps.signed_in.outcome == 'failure' || steps.pin_tap.outcome == 'failure') }}
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && (steps.signed_out.outcome == 'failure' || steps.signed_in.outcome == 'failure' || steps.pin_tap.outcome == 'failure' || steps.voice_review.outcome == 'failure') }}
         run: |
-          for b in signed-out signed-in pin-tap; do
+          for b in signed-out signed-in pin-tap voice-review; do
             [ -d "$RUNNER_TEMP/ui-$b.xcresult" ] && python3 ci/print_xcresult_failures.py "$RUNNER_TEMP/ui-$b.xcresult" || true
           done
       - name: Export screenshots
         if: ${{ !cancelled() && env.RUN_UI == 'true' }}
         run: |
           mkdir -p screenshots
-          for b in signed-out signed-in pin-tap; do
+          for b in signed-out signed-in pin-tap voice-review; do
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui-$b.xcresult" --output-path "screenshots/$b" || true
           done
           ls -R screenshots | head -80
@@ -250,6 +259,7 @@ jobs:
             ${{ runner.temp }}/ui-signed-out.xcresult
             ${{ runner.temp }}/ui-signed-in.xcresult
             ${{ runner.temp }}/ui-pin-tap.xcresult
+            ${{ runner.temp }}/ui-voice-review.xcresult
           if-no-files-found: ignore
 
       # ---- Pin-tap animation recording (non-blocking), reusing the build above ----

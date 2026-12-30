@@ -37,6 +37,12 @@ final class SpeechTranscriber {
         return mic ? .granted : .denied
     }
 
+    /// True when both permission prompts have already been answered, so a hold will not be interrupted by a prompt.
+    static var permissionsDetermined: Bool {
+        SFSpeechRecognizer.authorizationStatus() != .notDetermined
+            && AVAudioApplication.shared.recordPermission != .undetermined
+    }
+
     /// Begins capturing audio and recognizing speech; throws if the recognizer or audio engine is unavailable.
     func start() throws {
         guard let recognizer, recognizer.isAvailable else { throw TranscriberError.unavailable }

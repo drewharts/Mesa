@@ -81,7 +81,7 @@ struct AboutTabContent: View {
             .environmentObject(profile)
             .environmentObject(userSession)
 
-            GlassComposerButton(icon: "square.and.pencil", text: "Write a Review", action: onAddPost)
+            HoldToReviewButton(place: viewModel.place, onTap: onAddPost)
                 .accessibilityIdentifier("place.detail.writeReview")
                 .padding(.top, 15)
                 .padding(.bottom, 12)
