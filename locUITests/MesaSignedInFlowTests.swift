@@ -64,6 +64,129 @@ final class MesaSignedInFlowTests: XCTestCase {
         app.swipeDown(velocity: .fast)
     }
 
+    /// Screenshot-only record of the previous list and place page, for comparison with the new Tables flow.
+    func testBeforeTablesScreenshots() throws {
+        try openCITestList()
+        let find = element(A11yID.List.findTable)
+        XCTAssertTrue(find.waitForExistence(timeout: timeout), "list.findTable button missing")
+        sleep(2)
+        attachSystemScreenshot("tables-before-01-list")
+
+        let tile = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "OKONOMI")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: timeout), "OKONOMI tile missing")
+        tile.press(forDuration: 1.2)
+        let open = app.buttons["Open place"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "Open place context menu missing")
+        attachSystemScreenshot("tables-before-02-list-context-menu")
+        open.tap()
+
+        let title = element("place.detail.title")
+        XCTAssertTrue(title.waitForExistence(timeout: timeout), "place detail sheet did not appear")
+        sleep(2)
+        attachSystemScreenshot("tables-before-03-open-place")
+
+        expandPlaceDetail()
+        attachSystemScreenshot("tables-before-04-expanded-place")
+
+        let detailTimes = element("place.times")
+        XCTAssertTrue(detailTimes.waitForExistence(timeout: timeout), "place.times section missing on place detail")
+        scrollToTables(detailTimes)
+        _ = element("place.times.loading").waitForNonExistence(timeout: timeout)
+        attachSystemScreenshot("tables-before-05-place-times-today")
+
+        chooseAvailableDay(menuScreenshot: "tables-before-06-place-date-menu")
+        scrollToTables(detailTimes)
+        attachSystemScreenshot("tables-before-07-place-times-future")
+
+        let slot = app.buttons.matching(identifier: "place.times.slot").firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: timeout), "No available time chip on place page")
+        if !slot.isHittable { scrollToTables(detailTimes) }
+        slot.tap()
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline {
+            if app.state != .runningForeground { break }
+            sleep(1)
+        }
+        sleep(4)
+        attachSystemScreenshot("tables-before-08-tap-time-opens-resy")
+        XCTAssertNotEqual(app.state, .runningForeground, "Tapping a time did not leave Mesa for the booking page")
+    }
+
+    private func element(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func waitUntilHittable(_ target: XCUIElement, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if target.exists && target.isHittable { return true }
+            sleep(1)
+        }
+        return target.exists && target.isHittable
+    }
+
+    /// Opens the day menu and picks a future day; OKONOMI has Resy times from Jan 5, 2027.
+    private func chooseAvailableDay(menuScreenshot: String) {
+        let days = element("place.times.date")
+        XCTAssertTrue(days.waitForExistence(timeout: 10), "Day menu missing")
+        days.tap()
+        sleep(1)
+        attachSystemScreenshot(menuScreenshot)
+
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar.current
+        formatter.locale = Locale.current
+        formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
+
+        // Use Wednesday a week out when possible; both Jan 6 and Jan 13 fall on Wednesday.
+        var chosen: XCUIElement?
+        for offset in 6...13 {
+            guard let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) else { continue }
+            let label = formatter.string(from: date)
+            let option = app.buttons[label].firstMatch
+            if option.exists {
+                chosen = option
+                if Calendar.current.component(.weekday, from: date) == 4 { break }
+            }
+        }
+        XCTAssertNotNil(chosen, "No future day found in the day menu")
+        chosen?.tap()
+        sleep(2)
+        _ = element("place.times.loading").waitForNonExistence(timeout: timeout)
+    }
+
+    private func expandPlaceDetail() {
+        let header = element("place.detail.header")
+        let handle = header.exists ? header : element("place.detail.title")
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.10))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        sleep(1)
+    }
+
+    private func scrollToTables(_ target: XCUIElement) {
+        for _ in 0..<5 {
+            if target.exists && target.isHittable && target.frame.minY > 100 && target.frame.maxY < app.frame.height - 60 { return }
+            let header = element("place.detail.header")
+            if header.exists && header.frame.minY > app.frame.height * 0.25 {
+                expandPlaceDetail()
+                continue
+            }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            sleep(1)
+        }
+    }
+
+    /// Includes Safari or another app when a time chip hands off to Resy.
+    private func attachSystemScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// Profile page shows the test user's name.
     func testProfile() throws {
         tap(A11yID.Tab.profile)
