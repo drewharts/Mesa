@@ -31,22 +31,25 @@ final class MesaVoiceReviewTests: XCTestCase {
 
     func testHoldReleaseConfirmAccept() throws {
         let button = openPlaceAndFindReviewButton()
-        attach("voice-01-before-hold")
+        attach("voice-01-place-write-a-review")
 
         // Screenshot while the finger is still down, to capture the recording state.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 1.1) { [app] in
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1.2) { [app] in
             let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.name = "voice-02-holding"
+            attachment.name = "voice-02-holding-recording"
             attachment.lifetime = .keepAlways
             self.add(attachment)
         }
-        button.press(forDuration: 2.2)
-        Thread.sleep(forTimeInterval: 0.3)
-        attach("voice-03-after-release")
+        button.press(forDuration: 2.4)
+        attach("voice-03-release-transcribing")
+        let transcribing = app.staticTexts["Transcribing..."]
+        if !transcribing.exists {
+            attach("voice-03b-transcribing-missed")
+        }
 
         let confirmation = app.descendants(matching: .any).matching(identifier: "voiceReview.confirmation").firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 10), "Confirmation should appear after releasing the hold")
-        attach("voice-04-confirmation")
+        attach("voice-04-confirmation-accept")
 
         let draft = app.descendants(matching: .any).matching(identifier: "voiceReview.draft").firstMatch
         let shown = (draft.value as? String) ?? draft.label
@@ -59,7 +62,18 @@ final class MesaVoiceReviewTests: XCTestCase {
 
         let posted = app.descendants(matching: .any).matching(identifier: "voiceReview.posted").firstMatch
         XCTAssertTrue(posted.waitForExistence(timeout: 10), "Review posted confirmation should appear after Accept")
-        attach("voice-05-posted")
+
+        // The posted review is added to the place's reviews, which sit below the button.
+        let review = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "The pasta was incredible")).firstMatch
+        _ = review.waitForExistence(timeout: 5)
+        var swipes = 0
+        while !(review.exists && review.isHittable) && swipes < 4 {
+            app.swipeUp()
+            swipes += 1
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        attach("voice-05-posted-review-on-place")
+        XCTAssertTrue(review.exists, "Posted voice review should show in the place's reviews")
     }
 
     func testPlainTapOpensWrittenReview() throws {

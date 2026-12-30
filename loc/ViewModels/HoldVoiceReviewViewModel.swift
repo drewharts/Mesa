@@ -141,7 +141,8 @@ final class HoldVoiceReviewViewModel: ObservableObject {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         phase = .transcribing
         if let stub = Self.stubTranscript {
-            let delay: UInt64 = 600_000_000
+            // Long enough for the UI test to screenshot the Transcribing state.
+            let delay: UInt64 = 2_500_000_000
             Task {
                 try? await Task.sleep(nanoseconds: delay)
                 self.handleFinished(transcript: stub == "<empty>" ? "" : stub)
