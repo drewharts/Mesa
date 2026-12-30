@@ -284,6 +284,7 @@ struct HoldToReviewButton: View {
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 16).fill(.ultraThinMaterial))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.quaternary, lineWidth: 0.5))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voiceReview.confirmation")
     }
 
