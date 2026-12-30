@@ -39,6 +39,8 @@ struct ListPlacesScrollView: View {
     @StateObject private var filterVM = ListTypeFilterViewModel()
     @StateObject private var findTableVM = FindTableViewModel()
     @State private var lookedUpReservable: Bool?
+    @State private var resyPlaceIds: Set<String> = []
+    @State private var quickTablesPlace: LightweightPlace?
     @ObservedObject private var sheetVM = ListMapSheetViewModel.shared
 
     static let rowTileSize: CGFloat = 150
@@ -195,6 +197,9 @@ struct ListPlacesScrollView: View {
                 FindTableSheet(viewModel: findTableVM, onSearch: { if let listId { findTableVM.search(listId: listId, scope: filterVM.findTableScope(loaded: places)) } })
                     .onAppear { findTableVM.formDidAppear() }
             }
+            .sheet(item: $quickTablesPlace) { place in
+                PlaceQuickTablesSheet(place: place, onOpenPlace: { onOpenDetail(place) })
+            }
             // Results cover the whole list, so make sure every place is loaded before narrowing the tiles and map.
             .onChange(of: findTableVM.scopeIds) { old, ids in
                 guard old == nil, ids != nil else { return }
@@ -202,9 +207,15 @@ struct ListPlacesScrollView: View {
             }
             .onChange(of: listId) { _, _ in findTableVM.exit() }
             .task(id: listId) {
-                guard hasReservablePlaces == nil, let listId else { return }
-                lookedUpReservable = nil
-                lookedUpReservable = await ExploreListsService.shared.listHasReservablePlaces(listId: listId) ?? true
+                guard let listId else { return }
+                resyPlaceIds = []
+                if hasReservablePlaces == nil { lookedUpReservable = nil }
+                if let ids = await ExploreListsService.shared.resyPlaceIds(inList: listId) {
+                    resyPlaceIds = ids
+                    if hasReservablePlaces == nil { lookedUpReservable = !ids.isEmpty }
+                } else if hasReservablePlaces == nil {
+                    lookedUpReservable = true
+                }
             }
             .onChange(of: showsFindTableButton, initial: true) { _, shows in
                 onHeaderFindTable?(shows ? { findTableVM.presentForm() } : nil)
@@ -282,15 +293,18 @@ struct ListPlacesScrollView: View {
             }
         } else {
             ForEach(display.tiles) { place in
+                let tileAvailability = findTableVM.availability(for: place.place_id)
+                let canCheckTables = resyPlaceIds.contains(place.place_id.lowercased()) && tileAvailability == nil
                 ListPlaceTileView(
                     place: place,
                     locationText: locationText(place.place_id),
                     isSelected: isSelected(place),
                     showAddedBy: showAddedBy,
                     width: tileWidth,
-                    availability: findTableVM.availability(for: place.place_id),
+                    availability: tileAvailability,
                     timeText: { findTableVM.timeText(minutes: $0) },
-                    onSlotTap: { if let found = findTableVM.availability(for: place.place_id) { findTableVM.openBooking(for: found) } },
+                    onSlotTap: { if let found = tileAvailability { findTableVM.openBooking(for: found) } },
+                    onCheckTables: canCheckTables ? { quickTablesPlace = place } : nil,
                     onTap: { onSelect(place) }
                 )
                 .id(place.place_id)
@@ -300,6 +314,13 @@ struct ListPlacesScrollView: View {
                         onOpenDetail(place)
                     } label: {
                         Label("Open place", systemImage: "arrow.up.right")
+                    }
+                    if resyPlaceIds.contains(place.place_id.lowercased()) {
+                        Button {
+                            quickTablesPlace = place
+                        } label: {
+                            Label("Check tables", systemImage: "fork.knife")
+                        }
                     }
                     if let onRemove {
                         Button(role: .destructive) {
@@ -339,6 +360,8 @@ struct ListPlaceTileView: View {
     var availability: PlaceTableAvailability? = nil
     var timeText: ((Int) -> String)? = nil
     var onSlotTap: (() -> Void)? = nil
+    /// Quick per-place table lookup action for Resy places (nil when unsupported or search slots are already shown).
+    var onCheckTables: (() -> Void)? = nil
     let onTap: () -> Void
 
     private let radius: CGFloat = 12
@@ -360,6 +383,26 @@ struct ListPlaceTileView: View {
                     if let state = hoursState {
                         OpenNowPill(isOpen: state.isOpen)
                             .padding(7)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if let onCheckTables {
+                        Button(action: onCheckTables) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "fork.knife")
+                                    .font(.system(size: 10, weight: .semibold))
+                                Text("Tables")
+                                    .font(.caption2.weight(.semibold))
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.mesaAccent.opacity(0.92)))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(7)
+                        .accessibilityLabel("Check tables for \(LightweightPlace.displayName(place.name))")
+                        .accessibilityIdentifier("list.tile.tables")
                     }
                 }
                 .overlay(
@@ -417,7 +460,7 @@ struct ListPlaceTileView: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isSelected)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(isSelected ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
     }
 

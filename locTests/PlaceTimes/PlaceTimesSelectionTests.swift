@@ -90,25 +90,53 @@ final class PlaceTimesSelectionTests: XCTestCase {
         XCTAssertEqual(selection.visibleSlots(slots, now: now, calendar: calendar).map(\.time), ["12:00", "18:00"])
     }
 
-    func testSlotsAreSortedOnePerTimeAndMalformedTimesDropped() {
+    func testSlotsPreserveDistinctSeatingTypesAndDropExactDuplicatesAndMalformed() {
         let now = date(2026, 12, 2, 9)
         let selection = PlaceTimesSelection.tonight(now: now, calendar: calendar)
-        let slots = [PlaceTimesFixtures.slot("20:00", "Bar"), PlaceTimesFixtures.slot("19:00"),
-                     PlaceTimesFixtures.slot("20:00", "Dining Room"), PlaceTimesFixtures.slot("soon")]
+        let slots = [
+            TableSlot(time: "20:00", type: "Dining Room"),
+            TableSlot(time: "19:00"),
+            TableSlot(time: "20:00", type: "Bar "),
+            TableSlot(time: "20:00", type: "Bar"),
+            TableSlot(time: "soon")
+        ]
         let visible = selection.visibleSlots(slots, now: now, calendar: calendar)
-        XCTAssertEqual(visible.map(\.time), ["19:00", "20:00"])
-        XCTAssertEqual(visible.last?.type, "Bar")
+        XCTAssertEqual(visible.map(\.time), ["19:00", "20:00", "20:00"])
+        XCTAssertEqual(visible.map(\.normalizedType), ["", "Bar", "Dining Room"])
+    }
+
+    func testNextDayMidnightSlotsSortAfter2345AndStayVisibleTonight() {
+        let lateEvening = date(2026, 12, 2, 23, 0)
+        let selection = PlaceTimesSelection.tonight(now: lateEvening, calendar: calendar)
+        let slots = [
+            TableSlot(time: "00:00", type: "Dining Room", nextDay: true),
+            TableSlot(time: "23:45", type: "Dining Room"),
+            TableSlot(time: "23:15", type: "Bar")
+        ]
+        let visible = selection.visibleSlots(slots, now: lateEvening, calendar: calendar)
+        XCTAssertEqual(visible.map(\.time), ["23:15", "23:45", "00:00"])
+        XCTAssertEqual(visible.last?.nextDay, true)
+    }
+
+    func testVenueTimeZonePreventsDroppingUpcomingWestCoastSlotsFromEastCoast() {
+        // 9:00 PM New York = 6:00 PM Los Angeles: 6:30 PM LA slot is still upcoming.
+        let ninePmNY = date(2026, 12, 2, 21, 0)
+        let selection = PlaceTimesSelection.tonight(now: ninePmNY, calendar: calendar)
+        let laZone = TimeZone(identifier: "America/Los_Angeles")
+        let slots = [TableSlot(time: "17:30", type: "Patio"), TableSlot(time: "18:30", type: "Dining Room")]
+        let visible = selection.visibleSlots(slots, now: ninePmNY, calendar: calendar, venueTimeZone: laZone)
+        XCTAssertEqual(visible.map(\.time), ["18:30"])
     }
 
     // MARK: - Request
 
-    func testRequestBodyCarriesLocalDatePartyAndTheFixedWindow() throws {
+    func testRequestBodyCarriesLocalDatePartyAndFullDayWindow() throws {
         let selection = PlaceTimesSelection(partySize: 4, day: date(2026, 12, 2, 22), calendar: calendar)
         let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection.request(calendar: calendar))) as? [String: Any]
         XCTAssertEqual(object?["party_size"] as? Int, 4)
         XCTAssertEqual(object?["date"] as? String, "2026-12-02")
-        XCTAssertEqual(object?["time_start"] as? String, "11:00")
-        XCTAssertEqual(object?["time_end"] as? String, "23:30")
+        XCTAssertEqual(object?["time_start"] as? String, "00:00")
+        XCTAssertEqual(object?["time_end"] as? String, "23:59")
         XCTAssertNil(object?["place_ids"])
     }
 

@@ -28,7 +28,7 @@ enum PlaceTimesOutcome: Equatable {
 
     /// Interprets a response for the selection at `now`.
     static func make(from response: TableAvailabilityResponse, selection: PlaceTimesSelection,
-                     now: Date, calendar: Calendar = .current) -> PlaceTimesOutcome {
+                     now: Date, calendar: Calendar = .current, venueTimeZone: TimeZone? = nil) -> PlaceTimesOutcome {
         let known = response.places.filter { PlaceTimesOutcome.supportsInlineTimes(provider: $0.provider) }
         guard !known.isEmpty else { return .unsupported }
 
@@ -39,7 +39,7 @@ enum PlaceTimesOutcome: Equatable {
             guard let name = ReservationLink.providerDisplayName(place.provider) else { continue }
             switch place.status {
             case .available, .noTables:
-                let visible = selection.visibleSlots(place.slots, now: now, calendar: calendar)
+                let visible = selection.visibleSlots(place.slots, now: now, calendar: calendar, venueTimeZone: venueTimeZone)
                 if visible.isEmpty {
                     hadPastTimes = hadPastTimes || !place.slots.isEmpty
                 } else {

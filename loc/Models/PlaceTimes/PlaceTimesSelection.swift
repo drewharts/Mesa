@@ -14,8 +14,8 @@ struct PlaceTimesSelection: Equatable {
     /// How many days the date menu offers, starting today.
     static let dayCount = 14
     /// The window requested from the backend; the results are cached per venue, day and party, not per window.
-    static let windowStart = "11:00"
-    static let windowEnd = "23:30"
+    static let windowStart = "00:00"
+    static let windowEnd = "23:59"
 
     private(set) var partySize: Int
     /// Start of the selected day in the user's calendar.
@@ -101,20 +101,28 @@ struct PlaceTimesSelection: Equatable {
 
     // MARK: - Slots
 
-    /// The slots worth showing: one per time, in time order, and on today only those not yet started.
-    func visibleSlots(_ slots: [TableSlot], now: Date, calendar: Calendar = .current) -> [TableSlot] {
-        let parts = calendar.dateComponents([.hour, .minute], from: now)
+    /// Every bookable slot for the day, preserving distinct seating types at the same time and keeping
+    /// after-midnight slots after 23:59. On today, compares against the venue's local clock when known.
+    func visibleSlots(_ slots: [TableSlot], now: Date, calendar: Calendar = .current,
+                      venueTimeZone: TimeZone? = nil) -> [TableSlot] {
+        var venueCal = calendar
+        if let venueTimeZone {
+            venueCal.timeZone = venueTimeZone
+        }
+        let parts = venueCal.dateComponents([.hour, .minute], from: now)
         let nowMinutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-        let onlyUpcoming = isToday(now: now, calendar: calendar)
-        var seen = Set<Int>()
+        let onlyUpcoming = isToday(now: now, calendar: venueCal)
+        var seen = Set<String>()
         return slots
             .compactMap { slot -> (Int, TableSlot)? in
-                guard let minutes = slot.minutes else { return nil }
-                return (minutes, slot)
+                guard let sortMin = slot.sortMinutes else { return nil }
+                return (sortMin, slot)
             }
             .filter { !onlyUpcoming || $0.0 >= nowMinutes }
-            .sorted { $0.0 < $1.0 }
-            .filter { seen.insert($0.0).inserted }
+            .sorted {
+                $0.0 != $1.0 ? $0.0 < $1.0 : $0.1.normalizedType < $1.1.normalizedType
+            }
+            .filter { seen.insert("\($0.0)|\($0.1.normalizedType)").inserted }
             .map { $0.1 }
     }
 }
