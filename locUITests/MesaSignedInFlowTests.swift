@@ -43,7 +43,18 @@ final class MesaSignedInFlowTests: XCTestCase {
         tap(A11yID.Tab.explore)
         let content = anyMatching(ids: [A11yID.Explore.city, A11yID.Explore.list, A11yID.Explore.featured])
         XCTAssertTrue(content.waitForExistence(timeout: timeout), "No explore.city/list/featured content appeared")
+        let shortcuts = app.buttons.matching(identifier: "explore.shortcut")
+        XCTAssertTrue(shortcuts.firstMatch.waitForExistence(timeout: timeout), "explore.shortcut cards missing")
+        for _ in 0..<3 {
+            let fresh = shortcuts.matching(NSPredicate(format: "label CONTAINS %@", "Fresh finds")).firstMatch
+            let profile = app.descendants(matching: .any).matching(identifier: A11yID.Tab.profile).firstMatch
+            if fresh.exists && fresh.isHittable && fresh.frame.maxY <= profile.frame.minY { break }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            start.press(forDuration: 0.1, thenDragTo: end)
+        }
         attachScreenshot("explore-loaded")
+        XCTAssertEqual(shortcuts.count, 2, "Expected Tonight and Fresh finds cards")
     }
 
     /// Opens "CI Test List" from the profile lists section and sees its places.
@@ -89,6 +100,15 @@ final class MesaSignedInFlowTests: XCTestCase {
         }
         XCTAssertTrue(url.exists, "import.googleMaps.url field missing")
         attachScreenshot("import-sheet")
+        let submit = app.buttons["import.googleMaps.submit"]
+        XCTAssertTrue(submit.exists, "import.googleMaps.submit missing")
+        XCTAssertFalse(submit.isEnabled, "Empty import field should not enable extraction")
+        let sample = "https://maps.app.goo.gl/example"
+        url.tap()
+        url.typeText(sample)
+        XCTAssertEqual(url.value as? String, sample)
+        XCTAssertTrue(submit.isEnabled, "Entered URL should enable extraction")
+        attachScreenshot("import-sheet-entered")
         let cancel = app.descendants(matching: .any).matching(identifier: A11yID.Import.cancel).firstMatch
         if cancel.exists { cancel.tap() }
     }

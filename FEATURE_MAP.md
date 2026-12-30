@@ -414,7 +414,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **How to reach it:** Tab bar -> Explore
 - **Main views/files:** loc/Views/Explore/ExploreTabView.swift, ExploreShortcutCard.swift, ExploreSkeletonRow.swift, ExplorePeopleSection.swift, ExploreSuggestedPersonCard.swift, ExploreShortcutSheetView.swift
 - **ViewModels/services:** loc/ViewModels/Explore/ExploreTabViewModel.swift, ExploreNavigationViewModel.swift, ExplorePeopleViewModel.swift, ExploreListRanker.swift; loc/Services/ExploreListsService.swift, ExploreDiskCache.swift (stale-while-revalidate, ExploreCacheVersion.coverCacheVersion), CoverPhotoStore.swift, ListCoverImageResolver.swift
-- **Accessibility identifiers:** `explore.shortcut` (loc/Views/Explore/ExploreShortcutCard.swift:45) `explore.featured` (loc/Views/Explore/ExploreFeaturedCard.swift:55) `explore.list` (loc/Views/Explore/ExploreListCard.swift:27) `explore.city` (loc/Views/Explore/ExploreCityCard.swift:33); `explore.retry` (loc/Views/Explore/ExploreTabView.swift:194)
+- **Accessibility identifiers:** `explore.shortcut` (loc/Views/Explore/ExploreShortcutCard.swift:46) `explore.featured` (loc/Views/Explore/ExploreFeaturedCard.swift:55) `explore.list` (loc/Views/Explore/ExploreListCard.swift:27) `explore.city` (loc/Views/Explore/ExploreCityCard.swift:33); `explore.retry` (loc/Views/Explore/ExploreTabView.swift:194)
 - **Backend / Supabase:** tables place_lists, place_list_items, users (ExploreListsService); no Mesa-backend route. People section uses RecommendedUsers/user services (not traced).
 - **Known caveats:** Own NavigationStack (ExploreDestination values: list, place, city, profile, tonight); map shows pins while a list is pushed; the sheet rests at medium while a list, Tonight or a place page is on top (ExploreNavigationViewModel.needsLoweredSheet) and at the root detent (about 60% of the screen) at the Explore root. "Popular" is client-ranked (no counts from backend). Needs a signed-in user to load. Shortcut cards share one ID (distinguish by label). Shortcuts open sheets: Tonight, Fresh finds.
 
@@ -839,7 +839,7 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `explore.featured.findTable` | `loc/Views/Explore/ExploreFeaturedCard.swift:102` | Featured card Find a table button | find-table |
 | `explore.list` | `loc/Views/Explore/ExploreListCard.swift:27` | Public list card button (Popular near you and city grid) | explore-popular-lists |
 | `explore.retry` | `loc/Views/Explore/ExploreTabView.swift:194` | Try again button after Explore load failure | explore-cities |
-| `explore.shortcut` | `loc/Views/Explore/ExploreShortcutCard.swift:45` | Tonight / Fresh finds shortcut card (shared by both, same ID) | explore-shortcuts |
+| `explore.shortcut` | `loc/Views/Explore/ExploreShortcutCard.swift:46` | Tonight / Fresh finds shortcut card (shared by both, same ID) | explore-shortcuts |
 | `feedback.send` | `loc/Views/MyProfileViews/FeedbackSheet.swift:95` | Send button | feedback |
 | `feedback.text` | `loc/Views/MyProfileViews/FeedbackSheet.swift:71` | Feedback text editor | feedback |
 | `import.cancel` | `loc/Views/MyProfileViews/GoogleMapsImportView.swift:65` | Cancel/Skip toolbar button of Google Maps import sheet | google-maps-import |

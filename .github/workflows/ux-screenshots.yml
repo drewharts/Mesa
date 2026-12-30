@@ -1,0 +1,93 @@
+name: UX screenshots
+
+# Focused simulator verification for Explore shortcuts and the Google Maps import field.
+on:
+  push:
+    branches: [ux/improvement-run-20261230]
+  workflow_dispatch:
+
+concurrency:
+  group: ux-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    secrets: inherit
+    with:
+      include_ui_smoke: false
+
+  screenshots:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-ci-setup
+        id: setup
+        with:
+          gms-api-key: ${{ secrets.GMS_API_KEY || 'DUMMY_GMS_API_KEY' }}
+          posthog-api-key: ""
+      - name: Boot simulator
+        run: |
+          SIM="${{ steps.setup.outputs.simulator-id }}"
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl launch "$SIM" com.apple.Preferences || true
+          sleep 10
+          xcrun simctl terminate "$SIM" com.apple.Preferences || true
+
+      - name: Explore shortcuts
+        env:
+          TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+          TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+        run: bash ci/run_ui_tests.sh MesaSignedInFlowTests/testExploreLoads explore "${{ steps.setup.outputs.simulator-id }}"
+
+      - name: Google Maps import
+        if: always()
+        env:
+          TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+          TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+        run: bash ci/run_ui_tests.sh MesaSignedInFlowTests/testImportSheetOpens import "${{ steps.setup.outputs.simulator-id }}"
+
+      - name: Require both tests to pass without skipping
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, os
+          failed = False
+          for label in ("explore", "import"):
+              path = os.path.join(os.environ["RUNNER_TEMP"], f"ui-{label}.xcresult")
+              try:
+                  result = subprocess.run(
+                      ["xcrun", "xcresulttool", "get", "test-results", "summary", "--path", path],
+                      check=True, capture_output=True, text=True)
+                  data = json.loads(result.stdout)
+                  keys = ("result", "totalTestCount", "passedTests", "failedTests", "skippedTests")
+                  print(label, {k: data.get(k) for k in keys})
+                  if data.get("passedTests", 0) < 1 or data.get("failedTests", 0) or data.get("skippedTests", 0):
+                      failed = True
+              except Exception as exc:
+                  print(f"::error::{label}: {exc}")
+                  failed = True
+          raise SystemExit(1 if failed else 0)
+          PY
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          for b in explore import; do
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui-$b.xcresult" --output-path "screenshots/$b" || true
+          done
+          ls -R screenshots | head -80
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ux-screenshots
+          path: screenshots
+          if-no-files-found: error
+
+      - name: Clean up
+        if: always()
+        run: rm -f Secrets.xcconfig
