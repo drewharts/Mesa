@@ -274,7 +274,7 @@ final class MesaSignedInFlowTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 10), "'\(listName)' not found in Profile lists")
         target.tap()
         let place = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "OKONOMI")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Okonomi")).firstMatch
         XCTAssertTrue(place.waitForExistence(timeout: timeout), "List detail with OKONOMI Brooklyn did not appear")
     }
 
