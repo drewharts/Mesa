@@ -3,6 +3,14 @@
 set -o pipefail
 CLASS="$1"; LABEL="$2"; SIM="$3"
 LOG="$RUNNER_TEMP/ui-$LABEL.log"
+RETRIES=(-retry-tests-on-failure -test-iterations 3)
+EXTRA=()
+if [ "$CLASS" = "MesaSignedInFlowTests" ]; then
+  EXTRA=(-skip-testing:locUITests/MesaSignedInFlowTests/testFindTableResultsFlow)
+elif [ "$CLASS" = "MesaSignedInFlowTests/testFindTableResultsFlow" ]; then
+  # Deterministic test: run once so a failure does not add minutes of retries.
+  RETRIES=()
+fi
 rm -rf "$RUNNER_TEMP/ui-$LABEL.xcresult"
 if [ -n "$TEST_RUNNER_TEST_ACCOUNT_PASSWORD" ]; then
   echo "::add-mask::$TEST_RUNNER_TEST_ACCOUNT_PASSWORD"
@@ -21,7 +29,8 @@ xcodebuild "$ACTION" \
   -clonedSourcePackagesDirPath .spm ${DD[@]+"${DD[@]}"} \
   -skipPackagePluginValidation -skipMacroValidation \
   -parallel-testing-enabled NO \
-  -retry-tests-on-failure -test-iterations 3 \
+  ${RETRIES[@]+"${RETRIES[@]}"} \
+  ${EXTRA[@]+"${EXTRA[@]}"} \
   -only-testing:"locUITests/$CLASS" \
   -resultBundlePath "$RUNNER_TEMP/ui-$LABEL.xcresult" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGNING_REQUIRED=NO > "$LOG" 2>&1 \

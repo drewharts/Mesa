@@ -74,7 +74,7 @@ final class FindTableViewModel: ObservableObject {
     private var hasFormAppeared = false
 
     /// Creates the view model with the defaults for "now": today, next half hour through 10:30 PM.
-    init(service: TableAvailabilityFetching = TableAvailabilityService.shared,
+    init(service: TableAvailabilityFetching = TableAvailabilityService.findTableDefault,
          cache: TableAvailabilityCache = .shared,
          now: @escaping () -> Date = Date.init,
          calendar: Calendar = .current,

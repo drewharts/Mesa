@@ -96,7 +96,7 @@ struct ListPlacesScrollView: View {
     @ViewBuilder
     private var findTableStatusBar: some View {
         if findTableVM.showsSearchShimmer {
-            FindTableStatusBar(isShimmering: true, onExit: { findTableVM.exit() })
+            FindTableStatusBar(isShimmering: true, progress: findTableVM.progress, onExit: { findTableVM.exit() })
         } else if let summary = findTableVM.resultsSummary {
             FindTableStatusBar(text: summary, onExit: { findTableVM.exit() })
         }

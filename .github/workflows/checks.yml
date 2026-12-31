@@ -212,7 +212,11 @@ jobs:
           MESA_TEST_WITHOUT_BUILDING: "1"
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
-        run: bash ci/run_ui_tests.sh MesaSignedInFlowTests signed-in "${{ steps.setup.outputs.simulator-id }}"
+        run: |
+          status=0
+          bash ci/run_ui_tests.sh MesaSignedInFlowTests/testFindTableResultsFlow find-table "${{ steps.setup.outputs.simulator-id }}" || status=1
+          bash ci/run_ui_tests.sh MesaSignedInFlowTests signed-in "${{ steps.setup.outputs.simulator-id }}" || status=1
+          exit "$status"
       - name: Run pin-tap sheet screenshots
         id: pin_tap
         continue-on-error: true
@@ -234,14 +238,14 @@ jobs:
       - name: Failing UI tests
         if: ${{ !cancelled() && env.RUN_UI == 'true' && (steps.signed_out.outcome == 'failure' || steps.signed_in.outcome == 'failure' || steps.pin_tap.outcome == 'failure' || steps.voice_review.outcome == 'failure') }}
         run: |
-          for b in signed-out signed-in pin-tap voice-review; do
+          for b in signed-out signed-in find-table pin-tap voice-review; do
             [ -d "$RUNNER_TEMP/ui-$b.xcresult" ] && python3 ci/print_xcresult_failures.py "$RUNNER_TEMP/ui-$b.xcresult" || true
           done
       - name: Export screenshots
         if: ${{ !cancelled() && env.RUN_UI == 'true' }}
         run: |
           mkdir -p screenshots
-          for b in signed-out signed-in pin-tap voice-review; do
+          for b in signed-out signed-in find-table pin-tap voice-review; do
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui-$b.xcresult" --output-path "screenshots/$b" || true
           done
           ls -R screenshots | head -80

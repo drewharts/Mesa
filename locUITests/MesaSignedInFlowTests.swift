@@ -27,6 +27,9 @@ final class MesaSignedInFlowTests: XCTestCase {
         app = XCUIApplication()
         app.launchEnvironment["UITEST_EMAIL"] = email
         app.launchEnvironment["UITEST_PASSWORD"] = password
+        if name.contains("testFindTableResultsFlow") {
+            app.launchEnvironment["UITEST_TABLE_AVAILABILITY"] = "1"
+        }
         app.launch()
         waitForMainUI()
     }
@@ -64,15 +67,18 @@ final class MesaSignedInFlowTests: XCTestCase {
         app.swipeDown(velocity: .fast)
     }
 
-    /// Records the whole Find a table flow, from opening the list to the finished and cached results.
+    /// Records the whole Find a table flow on a public list, with deterministic availability in Debug builds.
     func testFindTableResultsFlow() throws {
-        try openCITestList()
+        tap(A11yID.Tab.explore)
+        let card = element("explore.featured")
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "Featured list missing in Explore")
+        card.tap()
         let find = element(A11yID.List.findTable)
         XCTAssertTrue(find.waitForExistence(timeout: timeout), "list.findTable button missing")
         attachSystemScreenshot("fastfirst-01-list")
         find.tap()
         let search = element(A11yID.List.findTableSearch)
-        XCTAssertTrue(search.waitForExistence(timeout: timeout), "Find a table sheet did not appear")
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "Find a table sheet did not appear")
         let tomorrow = app.buttons["Tomorrow"].firstMatch
         XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "Tomorrow preset missing")
         tomorrow.tap()
@@ -80,46 +86,30 @@ final class MesaSignedInFlowTests: XCTestCase {
 
         let started = Date()
         search.tap()
-        let checking = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Checking tables")).firstMatch
-        if checking.waitForExistence(timeout: 2) {
-            attachSystemScreenshot("fastfirst-03-loading")
-        }
-        let finished = app.staticTexts.matching(NSPredicate(
-            format: "label CONTAINS %@ OR label CONTAINS %@ OR label == %@ OR label == %@",
-            "Checked ", "have tables", "No tables found", "Couldn't check right now")).firstMatch
         let slots = app.buttons.matching(identifier: "list.tile.tableTime").firstMatch
-        let timeSlots = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9]{1,2}:[0-9]{2}.*")).firstMatch
-        let deadline = Date().addingTimeInterval(60)
-        var sawTables = false
-        while Date() < deadline {
-            if slots.exists || timeSlots.exists {
-                sawTables = true
-                break
-            }
-            if finished.exists { break }
-            usleep(200_000)
-        }
+        let checking = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Checking tables")).firstMatch
+        if checking.exists { attachSystemScreenshot("fastfirst-03-loading") }
+        XCTAssertTrue(slots.waitForExistence(timeout: 15), "First table results did not appear")
         let elapsed = Date().timeIntervalSince(started)
-        print(String(format: "FASTFIRST first result %.2f s, tables=%@", elapsed, sawTables ? "yes" : "no"))
-        attachSystemScreenshot(String(format: "fastfirst-04-first-result-%.1fs", elapsed))
-        XCTAssertTrue(finished.waitForExistence(timeout: 60), "Find a table search did not finish")
-        attachSystemScreenshot("fastfirst-05-finished")
-        XCTAssertFalse(app.staticTexts["Couldn't check right now"].exists, "Find a table search failed")
+        let progress = element("list.findTable.progress")
+        XCTAssertTrue(checking.exists, "Search finished before a partial result could be shown")
+        XCTAssertTrue(progress.exists, "Progress missing while first results are showing")
+        attachSystemScreenshot(String(format: "fastfirst-04-first-results-%.1f-seconds", elapsed))
 
-        find.tap()
-        XCTAssertTrue(search.waitForExistence(timeout: timeout), "Find a table sheet did not reopen")
-        search.tap()
-        let cachedStart = Date()
-        let cached = app.buttons.matching(identifier: "list.tile.tableTime").firstMatch
-        _ = cached.waitForExistence(timeout: 2)
-        print(String(format: "FASTFIRST repeated search observation %.2f s", Date().timeIntervalSince(cachedStart)))
-        attachSystemScreenshot("fastfirst-06-repeat-search")
+        XCTAssertTrue(checking.waitForNonExistence(timeout: 35), "Find a table search did not finish")
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Checked ")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "Completed search summary missing")
+        XCTAssertTrue(slots.exists)
+        XCTAssertFalse(progress.exists, "Progress still shown after completion")
+        attachSystemScreenshot(String(format: "fastfirst-05-complete-%.1f-seconds", Date().timeIntervalSince(started)))
 
         let showAll = app.buttons["Show all"].firstMatch
-        XCTAssertTrue(showAll.waitForExistence(timeout: timeout), "Show all missing")
+        XCTAssertTrue(showAll.waitForExistence(timeout: 5), "Show all missing")
         showAll.tap()
-        XCTAssertTrue(showAll.waitForNonExistence(timeout: 10))
-        attachSystemScreenshot("fastfirst-07-show-all")
+        XCTAssertTrue(showAll.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "Find a table missing after returning to the full list")
+        attachSystemScreenshot("fastfirst-06-show-all")
     }
 
     /// A start-to-finish record of looking up tables from a list and from a place page.
@@ -177,14 +167,16 @@ final class MesaSignedInFlowTests: XCTestCase {
 
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         let resy = XCUIApplication(bundleIdentifier: "com.resy.ResyApp")
-        let deadline = Date().addingTimeInterval(20)
-        while Date() < deadline {
-            if safari.state == .runningForeground || app.state != .runningForeground || resy.state == .runningForeground { break }
-            sleep(1)
+        // Mesa can still report foreground while Safari is launching; look for the destination app directly.
+        let destination = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            safari.state == .runningForeground || resy.state == .runningForeground
+        }, object: nil)
+        let result = XCTWaiter.wait(for: [destination], timeout: 30)
+        if safari.state == .runningForeground {
+            _ = safari.webViews.firstMatch.waitForExistence(timeout: 10)
         }
-        sleep(4)
         attachSystemScreenshot("tables-after-12-tap-time-opens-resy")
-        XCTAssertNotEqual(app.state, .runningForeground, "Tapping a time did not leave Mesa for the booking page")
+        XCTAssertEqual(result, .completed, "Tapping a time did not open Safari or Resy for the booking page")
     }
 
     private func element(_ id: String) -> XCUIElement {
