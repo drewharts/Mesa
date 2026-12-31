@@ -48,6 +48,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/swift-tc"
           tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP/swift-tc" --strip-components=1
           echo "SWIFTLINT_LIB=$RUNNER_TEMP/swift-tc/usr/lib:$RUNNER_TEMP/swift-tc/usr/lib/swift/linux" >> "$GITHUB_ENV"
+      - name: Install libxml2 (SwiftLint links libxml2.so.2, not preinstalled on ubuntu-26.04)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxml2
       - name: Install SwiftLint ${{ env.SWIFTLINT_VERSION }} (Linux)
         run: |
           mkdir -p "$RUNNER_TEMP/swiftlint"
