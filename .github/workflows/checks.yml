@@ -1,13 +1,15 @@
 name: Checks
 
 # Hard CI checks against recurring coding-agent failures (see docs/AGENT_NOTES.md "CI hard checks"):
-#   lint        SwiftLint (+ custom rules) with a baseline -> only NEW violations fail
+#   lint        SwiftLint (+ custom rules) with a baseline -> only NEW violations fail (runs on ubuntu)
 #   structure   duplicate top-level type names per module (e.g. a second ShimmerModifier)
 #   version     MARKETING_VERSION must be ahead of the latest version Apple approved
-#   unit-tests  xcodebuild test -only-testing:locTests (compiles app + tests: catches isolation,
-#               wrong-type methods, missing annotations)
-#   ui-smoke    XCUITest smoke + screenshots; NON-BLOCKING (continue-on-error)
-#   pin-anim    Simulator video of a pin-tap + second-pin swap with animations on; NON-BLOCKING
+#   ios-tests   one macOS job: build-for-testing once (loc + locUISmoke schemes), then
+#               test-without-building locTests (catches isolation, wrong-type methods, missing annotations),
+#               then ui-smoke and pin-anim from the same build products
+#               ui-smoke: XCUITest smoke + screenshots; NON-BLOCKING (continue-on-error steps)
+#               pin-anim: Simulator video of a pin-tap + second-pin swap with animations on; NON-BLOCKING
+# One macOS job per push (was four) so branches don't exhaust the account's concurrent macOS runners.
 # testflight.yml calls this workflow (workflow_call) and gates the upload on the four blocking jobs.
 on:
   push:
@@ -31,23 +33,34 @@ concurrency:
 
 jobs:
   lint:
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       SWIFTLINT_VERSION: 0.65.1
+      # SwiftLint on Linux loads SourceKit from a Swift toolchain.
+      SWIFT_TOOLCHAIN_VERSION: 6.2
     steps:
       - uses: actions/checkout@v4
-      - name: Install SwiftLint ${{ env.SWIFTLINT_VERSION }}
+      - name: Install Swift toolchain ${{ env.SWIFT_TOOLCHAIN_VERSION }} (for SourceKit)
+        run: |
+          V="$SWIFT_TOOLCHAIN_VERSION"
+          curl -fsSL -o "$RUNNER_TEMP/swift.tar.gz" "https://download.swift.org/swift-$V-release/ubuntu2404/swift-$V-RELEASE/swift-$V-RELEASE-ubuntu24.04.tar.gz"
+          mkdir -p "$RUNNER_TEMP/swift-tc"
+          tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP/swift-tc" --strip-components=1
+          echo "SWIFTLINT_LIB=$RUNNER_TEMP/swift-tc/usr/lib" >> "$GITHUB_ENV"
+      - name: Install SwiftLint ${{ env.SWIFTLINT_VERSION }} (Linux)
         run: |
           mkdir -p "$RUNNER_TEMP/swiftlint"
           curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
-            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/swiftlint_linux_amd64.zip"
           unzip -oq "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
-          "$RUNNER_TEMP/swiftlint/swiftlint" --version
+          export LD_LIBRARY_PATH="$SWIFTLINT_LIB"
+          "$RUNNER_TEMP/swiftlint/swiftlint" version
       - name: Write a fresh baseline (artifact only)
         # Lets us regenerate ci/swiftlint-baseline.json from CI (the baseline must come from the same
-        # SwiftLint build/SourceKit that checks it). Download the artifact and commit it deliberately.
+        # SwiftLint version that checks it). Download the artifact and commit it deliberately.
         run: |
+          export LD_LIBRARY_PATH="$SWIFTLINT_LIB"
           "$RUNNER_TEMP/swiftlint/swiftlint" lint --quiet --write-baseline "$RUNNER_TEMP/fresh-baseline.json" || true
           cp "$RUNNER_TEMP/fresh-baseline.json" swiftlint-baseline-fresh.json
       - uses: actions/upload-artifact@v4
@@ -56,6 +69,7 @@ jobs:
           path: swiftlint-baseline-fresh.json
       - name: SwiftLint (new violations only)
         run: |
+          export LD_LIBRARY_PATH="$SWIFTLINT_LIB"
           test -f ci/swiftlint-baseline.json || { echo "::error::ci/swiftlint-baseline.json missing; commit the swiftlint-baseline-fresh artifact"; exit 1; }
           "$RUNNER_TEMP/swiftlint/swiftlint" lint --baseline ci/swiftlint-baseline.json --reporter github-actions-logging --strict
 
@@ -81,14 +95,55 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: python3 ci/check_marketing_version.py
 
-  unit-tests:
+  ios-tests:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 120
+    env:
+      MESA_DERIVED_DATA: ${{ github.workspace }}/DerivedData
+      # inputs is empty on push events (empty string == false numerically), so compare the JSON form.
+      RUN_UI: ${{ toJSON(inputs.include_ui_smoke) != 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-ci-setup
         id: setup
+        with:
+          # UI tests need the real Maps key; unit tests alone used a dummy. Same key either way is fine for unit tests.
+          gms-api-key: ${{ secrets.GMS_API_KEY || 'DUMMY_GMS_API_KEY' }}
+          posthog-api-key: ""
+      - name: Cache DerivedData
+        uses: actions/cache@v4
+        with:
+          path: DerivedData
+          key: dd-${{ runner.os }}-${{ hashFiles('loc.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'loc.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          restore-keys: |
+            dd-${{ runner.os }}-${{ hashFiles('loc.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'loc.xcodeproj/project.pbxproj') }}-
+            dd-${{ runner.os }}-
+
+      # ---- Build once for both test targets and both schemes (shared derived data + signing settings) ----
+      - name: Build for testing (loc + locUISmoke)
+        id: build
+        run: |
+          set -o pipefail
+          SIM="${{ steps.setup.outputs.simulator-id }}"
+          for SCHEME in loc locUISmoke; do
+            echo "=== build-for-testing $SCHEME ==="
+            xcodebuild build-for-testing \
+              -project loc.xcodeproj -scheme "$SCHEME" -configuration Debug \
+              -destination "platform=iOS Simulator,id=$SIM" \
+              -derivedDataPath "$MESA_DERIVED_DATA" \
+              -clonedSourcePackagesDirPath .spm \
+              -skipPackagePluginValidation -skipMacroValidation \
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGNING_REQUIRED=NO \
+              > "$RUNNER_TEMP/build-$SCHEME.log" 2>&1 \
+              || { echo "::error::build-for-testing $SCHEME failed"; grep -aE "\.swift:[0-9]+:[0-9]+: error|error: " "$RUNNER_TEMP/build-$SCHEME.log" | sort -u | head -60; tail -n 30 "$RUNNER_TEMP/build-$SCHEME.log"; exit 1; }
+            tail -n 3 "$RUNNER_TEMP/build-$SCHEME.log"
+          done
+          grep -aE "/locTests/[^:]+\.swift:[0-9]+:[0-9]+: warning:" "$RUNNER_TEMP/build-loc.log" | sort -u > "$RUNNER_TEMP/test-warnings.txt" || true
+
+      # ---- Unit tests (blocking) ----
       - name: Run locTests
+        id: unit
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -o pipefail
           SKIPS=()
@@ -97,26 +152,26 @@ jobs:
             [ -n "$id" ] && SKIPS+=("-skip-testing:$id")
           done < ci/quarantined_tests.txt
           echo "quarantined: ${SKIPS[*]:-none}"
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project loc.xcodeproj -scheme loc -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.setup.outputs.simulator-id }}" \
+            -derivedDataPath "$MESA_DERIVED_DATA" \
             -clonedSourcePackagesDirPath .spm \
             -skipPackagePluginValidation -skipMacroValidation \
             -parallel-testing-enabled NO \
             -only-testing:locTests ${SKIPS[@]+"${SKIPS[@]}"} \
             -resultBundlePath "$RUNNER_TEMP/unit.xcresult" \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/unit.log" 2>&1 \
-            || { echo "=== compiler errors ==="; grep -aE "\.swift:[0-9]+:[0-9]+: error|error: " "$RUNNER_TEMP/unit.log" | sort -u | head -60; echo "=== log tail ==="; tail -n 30 "$RUNNER_TEMP/unit.log"; exit 1; }
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGNING_REQUIRED=NO > "$RUNNER_TEMP/unit.log" 2>&1 \
+            || { echo "=== errors ==="; grep -aE "\.swift:[0-9]+:[0-9]+: error|error: " "$RUNNER_TEMP/unit.log" | sort -u | head -60; echo "=== log tail ==="; tail -n 30 "$RUNNER_TEMP/unit.log"; exit 1; }
           tail -n 15 "$RUNNER_TEMP/unit.log"
       - name: Warnings in test sources
         # Informational: lists compiler warnings located in locTests (used to decide whether
         # SWIFT_TREAT_WARNINGS_AS_ERRORS can be enabled for the test targets).
         if: always()
         run: |
-          grep -aE "/locTests/[^:]+\.swift:[0-9]+:[0-9]+: warning:" "$RUNNER_TEMP/unit.log" | sort -u > "$RUNNER_TEMP/test-warnings.txt" || true
-          echo "locTests warnings: $(wc -l < "$RUNNER_TEMP/test-warnings.txt")"; head -30 "$RUNNER_TEMP/test-warnings.txt"
+          echo "locTests warnings: $(wc -l < "$RUNNER_TEMP/test-warnings.txt" 2>/dev/null || echo 0)"; head -30 "$RUNNER_TEMP/test-warnings.txt" 2>/dev/null || true
       - name: Failing tests
-        if: failure()
+        if: ${{ !cancelled() && steps.unit.outcome == 'failure' }}
         run: python3 ci/print_xcresult_failures.py "$RUNNER_TEMP/unit.xcresult"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -124,24 +179,10 @@ jobs:
           name: unit-tests-xcresult
           path: ${{ runner.temp }}/unit.xcresult
           if-no-files-found: ignore
-      - name: Clean up
-        if: always()
-        run: rm -f Secrets.xcconfig
 
-  ui-smoke:
-    # inputs is empty on push events (empty string == false numerically), so compare the JSON form.
-    if: ${{ toJSON(inputs.include_ui_smoke) != 'false' }}
-    runs-on: macos-26
-    timeout-minutes: 60
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ios-ci-setup
-        id: setup
-        with:
-          gms-api-key: ${{ secrets.GMS_API_KEY || 'DUMMY_GMS_API_KEY' }}
-          posthog-api-key: ""
+      # ---- UI smoke (non-blocking), reusing the build above ----
       - name: Boot simulator
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && steps.build.outcome == 'success' }}
         # UI tests time out on a cold simulator; boot it, wait for SpringBoard/data migration, then warm it up.
         run: |
           SIM="${{ steps.setup.outputs.simulator-id }}"
@@ -153,34 +194,41 @@ jobs:
           xcrun simctl io "$SIM" screenshot "$RUNNER_TEMP/warmup.png" || true
       - name: Run signed-out UI smoke tests
         id: signed_out
+        continue-on-error: true
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && steps.build.outcome == 'success' }}
         env:
+          MESA_TEST_WITHOUT_BUILDING: "1"
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
         run: bash ci/run_ui_tests.sh MesaSmokeTests signed-out "${{ steps.setup.outputs.simulator-id }}"
       - name: Run signed-in UI smoke tests
         id: signed_in
-        if: always()
+        continue-on-error: true
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && steps.build.outcome == 'success' }}
         env:
           # TEST_RUNNER_-prefixed variables are forwarded (prefix stripped) into the XCUITest runner.
           # Passed via the environment only (never as build settings) so the xcodebuild log cannot echo them.
+          MESA_TEST_WITHOUT_BUILDING: "1"
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
         run: bash ci/run_ui_tests.sh MesaSignedInFlowTests signed-in "${{ steps.setup.outputs.simulator-id }}"
       - name: Run pin-tap sheet screenshots
         id: pin_tap
-        if: always()
+        continue-on-error: true
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && steps.build.outcome == 'success' }}
         env:
+          MESA_TEST_WITHOUT_BUILDING: "1"
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
         run: bash ci/run_ui_tests.sh MesaPinTapSheetTests pin-tap "${{ steps.setup.outputs.simulator-id }}"
-      - name: Failing tests
-        if: failure()
+      - name: Failing UI tests
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && (steps.signed_out.outcome == 'failure' || steps.signed_in.outcome == 'failure' || steps.pin_tap.outcome == 'failure') }}
         run: |
           for b in signed-out signed-in pin-tap; do
             [ -d "$RUNNER_TEMP/ui-$b.xcresult" ] && python3 ci/print_xcresult_failures.py "$RUNNER_TEMP/ui-$b.xcresult" || true
           done
       - name: Export screenshots
-        if: always()
+        if: ${{ !cancelled() && env.RUN_UI == 'true' }}
         run: |
           mkdir -p screenshots
           for b in signed-out signed-in pin-tap; do
@@ -188,13 +236,13 @@ jobs:
           done
           ls -R screenshots | head -80
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() && env.RUN_UI == 'true' }}
         with:
           name: smoke-screenshots
           path: screenshots
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() && env.RUN_UI == 'true' }}
         with:
           name: ui-smoke-xcresult
           path: |
@@ -202,42 +250,23 @@ jobs:
             ${{ runner.temp }}/ui-signed-in.xcresult
             ${{ runner.temp }}/ui-pin-tap.xcresult
           if-no-files-found: ignore
-      - name: Clean up
-        if: always()
-        run: rm -f Secrets.xcconfig
 
-  pin-anim:
-    # Same gate as ui-smoke: skip on a testflight.yml call that opted out, run on dispatch.
-    if: ${{ toJSON(inputs.include_ui_smoke) != 'false' }}
-    runs-on: macos-26
-    timeout-minutes: 35
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/ios-ci-setup
-        id: setup
-        with:
-          gms-api-key: ${{ secrets.GMS_API_KEY || 'DUMMY_GMS_API_KEY' }}
-          posthog-api-key: ""
-      - name: Boot simulator
-        run: |
-          SIM="${{ steps.setup.outputs.simulator-id }}"
-          xcrun simctl boot "$SIM" || true
-          xcrun simctl bootstatus "$SIM" -b
-          xcrun simctl launch "$SIM" com.apple.Preferences || true
-          sleep 10
-          xcrun simctl terminate "$SIM" com.apple.Preferences || true
+      # ---- Pin-tap animation recording (non-blocking), reusing the build above ----
       - name: Record pin-tap animation
+        continue-on-error: true
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && steps.build.outcome == 'success' }}
         env:
+          MESA_TEST_WITHOUT_BUILDING: "1"
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
         run: bash ci/record_pin_tap_anim.sh "${{ steps.setup.outputs.simulator-id }}"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() && env.RUN_UI == 'true' }}
         with:
           name: pin-tap-anim
           path: pin-tap-anim
           if-no-files-found: warn
+
       - name: Clean up
         if: always()
         run: rm -f Secrets.xcconfig

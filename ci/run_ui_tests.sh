@@ -9,10 +9,16 @@ if [ -n "$TEST_RUNNER_TEST_ACCOUNT_PASSWORD" ]; then
 fi
 # Serial execution (-parallel-testing-enabled NO) avoids simulator clones; the locUISmoke scheme's test plan
 # keeps screenshots only on failure and disables screen recording.
-xcodebuild test \
+# MESA_TEST_WITHOUT_BUILDING=1 reuses products from an earlier build-for-testing (same derived data,
+# same signing settings) instead of building again.
+ACTION=test
+if [ "${MESA_TEST_WITHOUT_BUILDING:-0}" = "1" ]; then ACTION=test-without-building; fi
+DD=()
+if [ -n "${MESA_DERIVED_DATA:-}" ]; then DD=(-derivedDataPath "$MESA_DERIVED_DATA"); fi
+xcodebuild "$ACTION" \
   -project loc.xcodeproj -scheme locUISmoke -configuration Debug \
   -destination "platform=iOS Simulator,id=$SIM" \
-  -clonedSourcePackagesDirPath .spm \
+  -clonedSourcePackagesDirPath .spm ${DD[@]+"${DD[@]}"} \
   -skipPackagePluginValidation -skipMacroValidation \
   -parallel-testing-enabled NO \
   -retry-tests-on-failure -test-iterations 3 \
