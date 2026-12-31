@@ -109,9 +109,12 @@ struct AboutTabContent: View {
         .task(id: viewModel.placeId) {
             await damnlinesWaitViewModel.load(placeId: viewModel.placeId)
         }
-        .task(id: "\(viewModel.placeId)|\(reservationViewModel.provider(forPlaceId: viewModel.placeId) ?? "")") {
+        .task(id: viewModel.placeId) {
+            await reservationViewModel.loadTimesProvider(placeId: viewModel.placeId)
+        }
+        .task(id: "\(viewModel.placeId)|\(reservationViewModel.timesProvider(forPlaceId: viewModel.placeId) ?? "")") {
             await placeTimesViewModel.begin(placeId: viewModel.placeId,
-                                            provider: reservationViewModel.provider(forPlaceId: viewModel.placeId))
+                                            provider: reservationViewModel.timesProvider(forPlaceId: viewModel.placeId))
         }
         .onReceive(insightsViewModel.$priorityPhotoURLs) { urls in
             viewModel.placePhotosViewModel.priorityPhotoURLs = urls
