@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import CoreLocation
 
 enum UITestPlaceDetailHook {
     /// True when a UI test asked to drive the map-tab place detail sheet.
@@ -30,6 +31,9 @@ enum UITestPlaceDetailHook {
         place.categories = ["Restaurant"]
         place.websiteUrl = "https://example.com"
         place.phone = "555-0100"
+        if ProcessInfo.processInfo.environment["UITEST_LOCATION"] == "delayed" {
+            place.coordinate = CLLocationCoordinate2D(latitude: 40.7295, longitude: -73.9545)
+        }
         selectedPlaceVM.selectPlace(place, shouldAnimateMap: false)
         selectedPlaceVM.isDetailSheetPresented = true
         #endif

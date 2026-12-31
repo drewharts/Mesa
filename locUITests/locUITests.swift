@@ -150,3 +150,98 @@ final class locUITests: XCTestCase {
         add(attachment)
     }
 }
+
+extension locUITests {
+    /// Opens a place without a user location, then delivers a location while the same place stays open.
+    func testTravelTimeWhenLocationArrives() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["TEST_ACCOUNT_EMAIL"], !email.isEmpty,
+              let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
+        }
+        let fixed = env["TRAVEL_EXPECT_FIXED"] == "1"
+        let app = launchTravelTest(email: email, password: password, mode: "delayed")
+        defer { app.terminate() }
+
+        attachTravelScreenshot(app, "travel-01-map")
+        openTravelPlace(app)
+        attachTravelScreenshot(app, "travel-02-place-peek")
+
+        let header = app.descendants(matching: .any).matching(identifier: A11yID.Place.header).firstMatch
+        let title = app.descendants(matching: .any).matching(identifier: A11yID.Place.title).firstMatch
+        let handle = header.exists ? header : (title.exists ? title : app.buttons["Wenwen"].firstMatch)
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        Thread.sleep(forTimeInterval: 1)
+        attachTravelScreenshot(app, "travel-03-no-location")
+        if fixed {
+            XCTAssertFalse(app.staticTexts["Calculating..."].exists, "No location should not leave a stuck calculating label")
+        } else {
+            XCTAssertTrue(app.staticTexts["Calculating..."].exists)
+        }
+
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName("mesa.uitest.location" as CFString),
+            nil,
+            nil,
+            true
+        )
+        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+[+]? min")).firstMatch
+        if fixed {
+            let appeared = time.waitForExistence(timeout: 30)
+            attachTravelScreenshot(app, "travel-04-location-arrived")
+            XCTAssertTrue(appeared, "Travel time should appear when the user's location arrives")
+        } else {
+            Thread.sleep(forTimeInterval: 4)
+            attachTravelScreenshot(app, "travel-04-location-arrived")
+            XCTAssertTrue(app.staticTexts["Calculating..."].exists)
+        }
+
+        app.terminate()
+        let noCoordinates = launchTravelTest(email: email, password: password, mode: "unavailable")
+        defer { noCoordinates.terminate() }
+        openTravelPlace(noCoordinates)
+        attachTravelScreenshot(noCoordinates, "travel-05-no-coordinates")
+        if fixed {
+            XCTAssertFalse(noCoordinates.staticTexts["Calculating..."].exists)
+        } else {
+            XCTAssertTrue(noCoordinates.staticTexts["Calculating..."].exists)
+        }
+    }
+
+    /// Launches the signed-in app with controlled location availability.
+    private func launchTravelTest(email: String, password: String, mode: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_EMAIL"] = email
+        app.launchEnvironment["UITEST_PASSWORD"] = password
+        app.launchEnvironment["UITEST_PRESENT_PLACE_DETAIL"] = "1"
+        app.launchEnvironment["UITEST_LOCATION"] = mode
+        app.launch()
+        let trigger = app.buttons[A11yID.UITest.presentPlaceDetail]
+        XCTAssertTrue(trigger.waitForExistence(timeout: 45), "Place detail trigger did not appear")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow While Using App"]
+        if allow.exists { allow.tap() }
+        return app
+    }
+
+    /// Opens the fixture place through the map-tab place sheet.
+    private func openTravelPlace(_ app: XCUIApplication) {
+        app.buttons[A11yID.UITest.presentPlaceDetail].tap()
+        let title = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ OR label == %@", A11yID.Place.title, "Wenwen")
+        ).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30), "Place detail did not open")
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// Attaches a travel-time flow screenshot that survives passing runs.
+    private func attachTravelScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

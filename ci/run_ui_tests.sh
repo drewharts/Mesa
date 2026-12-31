@@ -7,7 +7,7 @@ RETRIES=(-retry-tests-on-failure -test-iterations 3)
 EXTRA=()
 if [ "$CLASS" = "MesaSignedInFlowTests" ]; then
   EXTRA=(-skip-testing:locUITests/MesaSignedInFlowTests/testFindTableResultsFlow)
-elif [ "$CLASS" = "MesaSignedInFlowTests/testFindTableResultsFlow" ]; then
+elif [ "$CLASS" = "MesaSignedInFlowTests/testFindTableResultsFlow" ] || [ "$CLASS" = "locUITests/testTravelTimeWhenLocationArrives" ]; then
   # Deterministic test: run once so a failure does not add minutes of retries.
   RETRIES=()
 fi
