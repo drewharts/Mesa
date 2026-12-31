@@ -26,6 +26,7 @@ final class SpeechTranscriber {
     private var task: SFSpeechRecognitionTask?
     private var latest = ""
     private var didFinish = false
+    private var session = 0
 
     /// Requests microphone and speech-recognition permission, prompting on first use.
     static func requestPermissions() async -> PermissionResult {
@@ -48,6 +49,7 @@ final class SpeechTranscriber {
         guard let recognizer, recognizer.isAvailable else { throw TranscriberError.unavailable }
         latest = ""
         didFinish = false
+        session += 1
 
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .measurement, options: .duckOthers)
@@ -71,8 +73,10 @@ final class SpeechTranscriber {
     func stop() {
         teardownAudio()
         request?.endAudio()
+        let current = session
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            self?.finish()
+            guard let self, self.session == current else { return }
+            self.finish()
         }
     }
 

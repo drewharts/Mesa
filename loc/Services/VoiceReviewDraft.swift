@@ -14,7 +14,16 @@ enum VoiceReviewDraft {
 
     /// The review text for a transcript: whitespace collapsed, capitalized, end punctuation added.
     static func reviewText(from transcript: String) -> String {
-        ReviewSummarizer.cleaned(transcript)
+        let collapsed = transcript.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard let last = collapsed.last else { return "" }
+        // Keep the punctuation of the spoken language (Japanese, Chinese, Hindi, Arabic).
+        if "。！？．…।؟".contains(last) { return collapsed }
+        if last.unicodeScalars.contains(where: { scalar in
+            (0x3040...0x30FF).contains(scalar.value) || (0x4E00...0x9FFF).contains(scalar.value)
+        }) {
+            return collapsed + "。"
+        }
+        return ReviewSummarizer.cleaned(transcript)
     }
 
     /// True when the press was too short or nothing intelligible was heard.

@@ -50,6 +50,9 @@ final class HoldVoiceReviewViewModel: ObservableObject {
     private var holdActive = false
     private var recordedDuration: TimeInterval = 0
     private var permissionTask: Task<Void, Never>?
+    /// Transcript delivered if recognition ended (final result or error) before the user released.
+    private var earlyTranscript: String?
+    private var audioUsed = false
 
     init(place: DetailPlace, author: Author, onPosted: @escaping (PlacePost) -> Void) {
         self.place = place
@@ -106,6 +109,8 @@ final class HoldVoiceReviewViewModel: ObservableObject {
     private func begin() async {
         liveTranscript = ""
         elapsed = 0
+        earlyTranscript = nil
+        hint = nil
         if let stub = Self.stubTranscript {
             guard holdActive else { return }
             phase = .recording
@@ -125,6 +130,7 @@ final class HoldVoiceReviewViewModel: ObservableObject {
             return
         }
         do {
+            audioUsed = true
             try transcriber.start()
             phase = .recording
             startTimer()
@@ -149,10 +155,22 @@ final class HoldVoiceReviewViewModel: ObservableObject {
             }
             return
         }
+        if let earlyTranscript {
+            self.earlyTranscript = nil
+            handleFinished(transcript: earlyTranscript)
+            return
+        }
         transcriber.stop()
     }
 
     private func handleFinished(transcript: String) {
+        if phase == .recording {
+            // Recognition ended while still holding (for example, no speech detected).
+            // Keep what was heard and deliver it when the user releases.
+            earlyTranscript = transcript
+            transcriber.cancel()
+            return
+        }
         guard phase == .transcribing else { return }
         if VoiceReviewDraft.isTooShort(duration: recordedDuration, transcript: transcript) {
             phase = .problem("Didn't catch that. Hold the button and speak, then let go.")
@@ -234,7 +252,11 @@ final class HoldVoiceReviewViewModel: ObservableObject {
     func cancelAll() {
         permissionTask?.cancel()
         stopTimer()
-        transcriber.cancel()
+        if audioUsed {
+            transcriber.cancel()
+            audioUsed = false
+        }
+        earlyTranscript = nil
         holdActive = false
         level = 0
         postError = nil

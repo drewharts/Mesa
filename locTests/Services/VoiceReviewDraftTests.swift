@@ -25,6 +25,11 @@ final class VoiceReviewDraftTests: XCTestCase {
         XCTAssertEqual(VoiceReviewDraft.reviewText(from: "la comida estaba deliciosa"), "La comida estaba deliciosa.")
     }
 
+    func testReviewTextKeepsOtherLanguagesPunctuation() {
+        XCTAssertEqual(VoiceReviewDraft.reviewText(from: "とても美味しかった。"), "とても美味しかった。")
+        XCTAssertEqual(VoiceReviewDraft.reviewText(from: "很好吃"), "很好吃。")
+    }
+
     func testEmptyTranscriptIsTooShort() {
         XCTAssertTrue(VoiceReviewDraft.isTooShort(duration: 3, transcript: "   "))
     }
