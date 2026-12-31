@@ -8,6 +8,8 @@
 //
 
 import SwiftUI
+import Combine
+import CoreLocation
 
 /// Handles onChange events for place selection.
 struct PlaceChangeHandler: ViewModifier {
@@ -22,6 +24,7 @@ struct PlaceChangeHandler: ViewModifier {
             .onChange(of: selectedPlaceVM.selectedPlace) { oldPlace, newPlace in
                 if isSamePlaceRefresh(old: oldPlace, new: newPlace) {
                     tabsViewModel?.refreshPlaceData(newPlace)
+                    tabsViewModel?.travelTimeViewModel.refreshPlace(newPlace)
                     // Recalculate travel time if the refresh brought real coordinates
                     if let place = newPlace, place.coordinate != nil,
                        tabsViewModel?.travelTimeViewModel.travelTimes.isEmpty == true {
@@ -30,6 +33,9 @@ struct PlaceChangeHandler: ViewModifier {
                 } else {
                     handleNewPlaceSelected(newPlace)
                 }
+            }
+            .onReceive(locationManager.$currentLocation.receive(on: DispatchQueue.main)) { (location: CLLocation?) in
+                tabsViewModel?.travelTimeViewModel.loadIfNeeded(from: location?.coordinate)
             }
     }
 

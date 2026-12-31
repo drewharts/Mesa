@@ -39,26 +39,34 @@ struct TravelTimeSelector: View {
     private let animationDuration: Double = 0.2
 
     var body: some View {
-        mainTimeDisplay
-            .background(
-                GeometryReader { geo in
-                    Color.clear
-                        .preference(
-                            key: TravelTimeSelectorStateKey.self,
-                            value: TravelTimeSelectorState(
-                                frame: geo.frame(in: .global),
-                                isExpanded: viewModel.isMenuExpanded,
-                                selectedIndex: viewModel.selectedMenuIndex
+        if shouldShow {
+            mainTimeDisplay
+                .background(
+                    GeometryReader { geo in
+                        Color.clear
+                            .preference(
+                                key: TravelTimeSelectorStateKey.self,
+                                value: TravelTimeSelectorState(
+                                    frame: geo.frame(in: .global),
+                                    isExpanded: viewModel.isMenuExpanded,
+                                    selectedIndex: viewModel.selectedMenuIndex
+                                )
                             )
-                        )
-                        .onAppear {
-                            buttonFrame = geo.frame(in: .global)
-                        }
-                        .onChange(of: geo.frame(in: .global)) { newFrame in
-                            buttonFrame = newFrame
-                        }
-                }
-            )
+                            .onAppear {
+                                buttonFrame = geo.frame(in: .global)
+                            }
+                            .onChange(of: geo.frame(in: .global)) { newFrame in
+                                buttonFrame = newFrame
+                            }
+                    }
+                )
+        }
+    }
+
+    private var shouldShow: Bool {
+        if !viewModel.travelTimes.isEmpty { return true }
+        guard let place = viewModel.place else { return true }
+        return place.coordinate != nil && locationManager.currentLocation != nil
     }
 
     private var mainTimeDisplay: some View {
