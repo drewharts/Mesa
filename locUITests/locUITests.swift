@@ -38,4 +38,115 @@ final class locUITests: XCTestCase {
             }
         }
     }
+    // MARK: - Search keyword flow
+
+    /// Opens search, types "bar" and then "tea", and records the keyword suggestion rows.
+    func testSearchKeywordSuggestions() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["TEST_ACCOUNT_EMAIL"], !email.isEmpty,
+              let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
+        }
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_EMAIL"] = email
+        app.launchEnvironment["UITEST_PASSWORD"] = password
+        app.launch()
+        defer { app.terminate() }
+
+        let mapSearch = app.descendants(matching: .any).matching(identifier: A11yID.Search.mapBar).firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if mapSearch.exists && mapSearch.isHittable { break }
+            let ids = ["onboarding.suggested.done", "onboarding.contacts.decline", "import.photos.tooltip.dismiss", "import.cancel"]
+            for id in ids {
+                let button = app.descendants(matching: .any).matching(identifier: id).firstMatch
+                if button.exists && button.isHittable { button.tap() }
+            }
+            for label in ["Not Now", "Skip", "Later", "Done", "Maybe Later"] {
+                let button = app.buttons[label]
+                if button.exists && button.isHittable { button.tap() }
+            }
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let allow = springboard.buttons["Allow While Using App"]
+            if allow.exists { allow.tap() }
+            sleep(2)
+        }
+        guard mapSearch.exists && mapSearch.isHittable else {
+            attachSearchScreenshot(app, "search-failure-map")
+            XCTFail("Map search bar did not appear")
+            return
+        }
+        attachSearchScreenshot(app, "search-01-map")
+
+        for (index, query) in ["bar", "tea"].enumerated() {
+            let step = index == 0 ? 2 : 6
+            mapSearch.tap()
+            let field = app.textFields[A11yID.Search.field]
+            guard field.waitForExistence(timeout: 15) else {
+                attachSearchScreenshot(app, "search-failure-open-" + query)
+                XCTFail("Search field did not appear")
+                return
+            }
+            attachSearchScreenshot(app, String(format: "search-%02d-", step) + query + "-open")
+            field.tap()
+            field.typeText(query)
+
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", [
+                "Barbecue nearby", "Bar nearby", "Steak nearby", "Tea nearby"
+            ])).firstMatch
+            guard row.waitForExistence(timeout: 30) else {
+                attachSearchScreenshot(app, "search-failure-results-" + query)
+                XCTFail("No keyword suggestion appeared for " + query)
+                return
+            }
+            Thread.sleep(forTimeInterval: 2)
+            attachSearchScreenshot(app, String(format: "search-%02d-", step + 1) + query + "-typed")
+
+            for _ in 0..<10 {
+                if searchElementVisible(row, app: app) { break }
+                let keyboard = app.keyboards.firstMatch
+                let bottom = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let startY = bottom - 65
+                let endY = max(210, startY - 220)
+                origin.withOffset(CGVector(dx: app.frame.width / 2, dy: startY))
+                    .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: app.frame.width / 2, dy: endY)))
+                Thread.sleep(forTimeInterval: 0.7)
+            }
+            let visible = searchElementVisible(row, app: app)
+            attachSearchScreenshot(app, String(format: "search-%02d-", step + 2) + query + "-suggestion")
+            XCTAssertTrue(visible, "Keyword suggestion for " + query + " is not visible")
+
+            if visible {
+                row.tap()
+                Thread.sleep(forTimeInterval: 0.8)
+            }
+            attachSearchScreenshot(app, String(format: "search-%02d-", step + 3) + query + "-expanded")
+            let label = row.exists ? row.label : ""
+            print("SEARCH_KEYWORD_RESULT query=" + query + " label=" + label)
+            if env["SEARCH_EXPECT_FIXED"] == "1" {
+                XCTAssertEqual(label, query == "bar" ? "Bar nearby" : "Tea nearby")
+            }
+            app.buttons[A11yID.Search.cancel].tap()
+            XCTAssertTrue(mapSearch.waitForExistence(timeout: 10))
+        }
+    }
+
+    /// Returns whether an element is fully visible above the keyboard.
+    private func searchElementVisible(_ element: XCUIElement, app: XCUIApplication) -> Bool {
+        guard element.exists else { return false }
+        let frame = element.frame
+        let keyboard = app.keyboards.firstMatch
+        let bottom = keyboard.exists ? min(app.frame.maxY, keyboard.frame.minY - 40) : app.frame.maxY - 20
+        return !frame.isEmpty && frame.minY > 150 && frame.maxY < bottom && element.isHittable
+    }
+
+    /// Attaches a search flow screenshot that survives passing runs.
+    private func attachSearchScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

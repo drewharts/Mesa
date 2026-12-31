@@ -32,6 +32,12 @@ enum A11yID {
         static let presentSecondPlaceDetail = "uitest.presentSecondPlaceDetail"
     }
 
+    enum Search {
+        static let mapBar = "map.searchBar"
+        static let field = "search.field"
+        static let cancel = "search.cancel"
+    }
+
     enum Explore {
         static let city = "explore.city"
         static let list = "explore.list"
