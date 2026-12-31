@@ -44,6 +44,7 @@ struct TableSlotPills: View {
                         .background(Capsule().fill(Color.mesaAccent.opacity(0.12)))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("list.tile.tableTime")
                 }
             }
         }

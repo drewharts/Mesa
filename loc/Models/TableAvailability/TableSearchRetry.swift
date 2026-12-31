@@ -3,14 +3,16 @@
 //  loc
 //
 //  Pure retry and pacing policy for Find a table: honor 429 Retry-After, back off on transient
-//  errors, and stay within the backend's 6 requests per user per minute limit.
+//  errors, and stay within the backend's 30 requests and 1200 place ids per user per minute limit.
 //
 
 import Foundation
 
 enum TableSearchRetry {
     /// Matches `RATE_LIMIT_REQUESTS` on POST /lists/<id>/availability.
-    static let requestsPerMinute = 6
+    static let requestsPerMinute = 30
+    /// Matches `RATE_LIMIT_PLACE_IDS`; retries count again, as they do on the backend.
+    static let placeIdsPerMinute = 1200
     /// Matches `RATE_LIMIT_WINDOW_S` on that endpoint.
     static let window: TimeInterval = 60
     /// Attempts per chunk, including the first try.
@@ -41,6 +43,26 @@ enum TableSearchRetry {
         }
     }
 
+    /// A request start and how many place ids it sent.
+    struct RequestStart {
+        let date: Date
+        let count: Int
+    }
+
+    /// Seconds to wait until both the request limit and the place-id budget allow a request of `count` places.
+    static func placeBudgetDelay(now: Date, recentStarts: [RequestStart], count: Int) -> TimeInterval {
+        let requestDelay = pacingDelay(now: now, recentStarts: recentStarts.map(\.date))
+        let cutoff = now.addingTimeInterval(-window)
+        let inWindow = recentStarts.filter { $0.date > cutoff }.sorted { $0.date < $1.date }
+        var used = inWindow.reduce(0) { $0 + $1.count }
+        var placeDelay: TimeInterval = 0
+        for start in inWindow where used + count > placeIdsPerMinute {
+            used -= start.count
+            placeDelay = max(0, window - now.timeIntervalSince(start.date))
+        }
+        return max(requestDelay, placeDelay)
+    }
+
     /// Seconds to wait before starting a request so at most `requestsPerMinute` starts fall in the last `window`.
     /// `recentStarts` may include older timestamps; those outside the window are ignored.
     static func pacingDelay(now: Date, recentStarts: [Date],
@@ -52,9 +74,9 @@ enum TableSearchRetry {
     }
 }
 
-/// Serializes request starts so concurrent chunks honor the 6/min cap together.
+/// Serializes request starts so concurrent chunks honor the request and place-id caps together.
 actor TableSearchPacer {
-    private var recentStarts: [Date] = []
+    private var recentStarts: [TableSearchRetry.RequestStart] = []
     private let sleep: @Sendable (TimeInterval) async -> Void
 
     init(sleep: @escaping @Sendable (TimeInterval) async -> Void) {
@@ -62,11 +84,13 @@ actor TableSearchPacer {
     }
 
     /// Waits until a request slot is free, then records this start.
-    func waitTurn() async {
+    func waitTurn(count: Int) async {
         while !Task.isCancelled {
-            let delay = TableSearchRetry.pacingDelay(now: Date(), recentStarts: recentStarts)
+            let now = Date()
+            let delay = TableSearchRetry.placeBudgetDelay(now: now, recentStarts: recentStarts, count: count)
             if delay <= 0 {
-                recentStarts.append(Date())
+                recentStarts.removeAll { $0.date <= now.addingTimeInterval(-TableSearchRetry.window) }
+                recentStarts.append(TableSearchRetry.RequestStart(date: now, count: count))
                 return
             }
             await sleep(delay)

@@ -337,7 +337,7 @@ final class FindTableViewModel: ObservableObject {
         var lastError: TableAvailabilityError = .failed
         for attempt in 1...TableSearchRetry.maxAttempts {
             if Task.isCancelled { return ChunkOutcome(chunk: chunk, result: .failure(lastError)) }
-            await pacer.waitTurn()
+            await pacer.waitTurn(count: chunk.count)
             do {
                 let response = try await service.search(listId: listId, request: request.restricted(to: chunk))
                 return ChunkOutcome(chunk: chunk, result: .success(response))

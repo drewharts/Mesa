@@ -2,7 +2,7 @@
 //  FindTableSearchTests.swift
 //  locTests
 //
-//  Find a table retries 429s, finishes a 458-place list in 4 requests, and never lets a
+//  Find a table retries 429s, finishes a 458-place list in 6 requests, and never lets a
 //  partial search read as a complete Resy count.
 //
 
@@ -63,7 +63,7 @@ final class FindTableSearchTests: XCTestCase {
 
     func testRetriesRateLimitedChunkAndCompletes() async {
         let service = ScriptedAvailabilityService()
-        let places = ids(20)
+        let places = ids(10)
         await service.configure(outcomes: [places[0]: [.failure(.rateLimited(retryAfter: 0))]])
         let viewModel = viewModel(service)
         await search(viewModel, ids: places)
@@ -98,7 +98,7 @@ final class FindTableSearchTests: XCTestCase {
 
     // MARK: - 458-place list
 
-    func testFourHundredFiftyEightPlacesCompleteInFourChunks() async {
+    func testFourHundredFiftyEightPlacesCompleteInSixChunks() async {
         let service = ScriptedAvailabilityService()
         await service.configure(defaultSuccessChecked: 1)
         let viewModel = viewModel(service)
@@ -111,12 +111,12 @@ final class FindTableSearchTests: XCTestCase {
         }
         XCTAssertTrue(results.isComplete)
         XCTAssertEqual(results.failedChunks, 0)
-        XCTAssertEqual(results.checkedOnProvider, 4, "one Resy hit recorded per successful chunk")
+        XCTAssertEqual(results.checkedOnProvider, 6, "one Resy hit recorded per successful chunk")
         let calls = await service.calls
-        XCTAssertEqual(calls.count, 4)
-        XCTAssertEqual(calls.map { $0.placeIds.count }, [150, 150, 150, 8])
+        XCTAssertEqual(calls.count, 6)
+        XCTAssertEqual(calls.map { $0.placeIds.count }.sorted(), [10, 10, 10, 128, 150, 150])
         XCTAssertEqual(Set(calls.flatMap(\.placeIds)), Set(places))
-        XCTAssertEqual(viewModel.resultsSummary, "Checked 4 places on Resy · 0 have tables")
+        XCTAssertEqual(viewModel.resultsSummary, "Checked 6 places on Resy · 0 have tables")
         XCTAssertFalse(viewModel.showsSearchShimmer)
     }
 
@@ -125,9 +125,9 @@ final class FindTableSearchTests: XCTestCase {
     func testPartialResultsCopyDoesNotReadAsATotal() async {
         let service = ScriptedAvailabilityService()
         let places = ids(300)
-        // Two chunks of 150; the second is a non-retryable failure.
+        // Five chunks; only the first succeeds, the others fail without retrying.
         await service.configure(
-            outcomes: [places[150]: [.failure(.failed)]],
+            outcomes: Dictionary(uniqueKeysWithValues: [10, 20, 30, 180].map { (places[$0], [.failure(.failed)]) }),
             defaultSuccessChecked: 29
         )
         let viewModel = viewModel(service)
@@ -138,7 +138,7 @@ final class FindTableSearchTests: XCTestCase {
             return
         }
         XCTAssertTrue(results.isComplete)
-        XCTAssertEqual(results.failedChunks, 1)
+        XCTAssertEqual(results.failedChunks, 4)
         XCTAssertEqual(results.checkedOnProvider, 29)
         let summary = viewModel.resultsSummary ?? ""
         XCTAssertTrue(summary.localizedCaseInsensitiveContains("couldn't check every place")

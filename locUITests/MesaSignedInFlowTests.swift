@@ -64,6 +64,64 @@ final class MesaSignedInFlowTests: XCTestCase {
         app.swipeDown(velocity: .fast)
     }
 
+    /// Records the whole Find a table flow, from opening the list to the finished and cached results.
+    func testFindTableResultsFlow() throws {
+        try openCITestList()
+        let find = element(A11yID.List.findTable)
+        XCTAssertTrue(find.waitForExistence(timeout: timeout), "list.findTable button missing")
+        attachSystemScreenshot("fastfirst-01-list")
+        find.tap()
+        let search = element(A11yID.List.findTableSearch)
+        XCTAssertTrue(search.waitForExistence(timeout: timeout), "Find a table sheet did not appear")
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "Tomorrow preset missing")
+        tomorrow.tap()
+        attachSystemScreenshot("fastfirst-02-search-tomorrow")
+
+        let started = Date()
+        search.tap()
+        let checking = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Checking tables")).firstMatch
+        if checking.waitForExistence(timeout: 2) {
+            attachSystemScreenshot("fastfirst-03-loading")
+        }
+        let finished = app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS %@ OR label CONTAINS %@ OR label == %@ OR label == %@",
+            "Checked ", "have tables", "No tables found", "Couldn't check right now")).firstMatch
+        let slots = app.buttons.matching(identifier: "list.tile.tableTime").firstMatch
+        let timeSlots = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9]{1,2}:[0-9]{2}.*")).firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        var sawTables = false
+        while Date() < deadline {
+            if slots.exists || timeSlots.exists {
+                sawTables = true
+                break
+            }
+            if finished.exists { break }
+            usleep(200_000)
+        }
+        let elapsed = Date().timeIntervalSince(started)
+        print(String(format: "FASTFIRST first result %.2f s, tables=%@", elapsed, sawTables ? "yes" : "no"))
+        attachSystemScreenshot(String(format: "fastfirst-04-first-result-%.1fs", elapsed))
+        XCTAssertTrue(finished.waitForExistence(timeout: 60), "Find a table search did not finish")
+        attachSystemScreenshot("fastfirst-05-finished")
+        XCTAssertFalse(app.staticTexts["Couldn't check right now"].exists, "Find a table search failed")
+
+        find.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: timeout), "Find a table sheet did not reopen")
+        search.tap()
+        let cachedStart = Date()
+        let cached = app.buttons.matching(identifier: "list.tile.tableTime").firstMatch
+        _ = cached.waitForExistence(timeout: 2)
+        print(String(format: "FASTFIRST repeated search observation %.2f s", Date().timeIntervalSince(cachedStart)))
+        attachSystemScreenshot("fastfirst-06-repeat-search")
+
+        let showAll = app.buttons["Show all"].firstMatch
+        XCTAssertTrue(showAll.waitForExistence(timeout: timeout), "Show all missing")
+        showAll.tap()
+        XCTAssertTrue(showAll.waitForNonExistence(timeout: 10))
+        attachSystemScreenshot("fastfirst-07-show-all")
+    }
+
     /// A start-to-finish record of looking up tables from a list and from a place page.
     func testPlaceTablesAndQuickLookup() throws {
         try openCITestList()

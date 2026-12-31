@@ -26,23 +26,46 @@ final class TableSearchPlannerTests: XCTestCase {
         XCTAssertEqual(TableSearchPlanner.chunkSize, 150)
         XCTAssertLessThanOrEqual(TableSearchPlanner.chunkSize, 150)
         let chunks = TableSearchPlanner.chunks(ids(23))
-        XCTAssertEqual(chunks.map(\.count), [23])
+        XCTAssertEqual(chunks.map(\.count), [10, 10, 3])
         XCTAssertEqual(chunks.flatMap { $0 }, ids(23))
     }
 
     func testChunksExactMultipleAndEmpty() {
-        XCTAssertEqual(TableSearchPlanner.chunks(ids(300)).map(\.count), [150, 150])
+        XCTAssertEqual(TableSearchPlanner.chunks(ids(330)).map(\.count), [10, 10, 10, 150, 150])
         XCTAssertTrue(TableSearchPlanner.chunks([]).isEmpty)
         XCTAssertTrue(TableSearchPlanner.chunks(ids(3), size: 0).isEmpty)
     }
 
-    /// A 458-place city list must fit in few enough requests to stay under the backend's 6/min cap.
+    /// A 458-place city list must fit in few enough requests to stay under the backend's 30/min cap.
     func testNewYorkListFitsUnderRateLimit() {
         let chunks = TableSearchPlanner.chunks(ids(458))
-        XCTAssertEqual(chunks.map(\.count), [150, 150, 150, 8])
+        XCTAssertEqual(chunks.map(\.count), [10, 10, 10, 150, 150, 128])
         XCTAssertEqual(chunks.flatMap { $0 }.count, 458)
         XCTAssertLessThanOrEqual(chunks.count, TableSearchRetry.requestsPerMinute)
         XCTAssertTrue(chunks.allSatisfy { $0.count <= 150 })
+    }
+
+    func testFirstWaveIsSmallAndLargeListsStayWithinRateLimit() {
+        let cases: [(Int, [Int])] = [
+            (150, [10, 10, 10, 120]),
+            (458, [10, 10, 10, 150, 150, 128]),
+            (600, [10, 10, 10, 150, 150, 150, 120]),
+            (1000, [10, 10, 10, 150, 150, 150, 150, 150, 150, 70])
+        ]
+        XCTAssertEqual(TableSearchRetry.requestsPerMinute, 30)
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        for (count, expected) in cases {
+            let chunks = TableSearchPlanner.chunks(ids(count))
+            XCTAssertEqual(chunks.first?.count, 10)
+            XCTAssertEqual(chunks.map(\.count), expected)
+            XCTAssertEqual(chunks.flatMap { $0 }, ids(count), "every place once, in list order")
+            XCTAssertLessThanOrEqual(chunks.count, TableSearchRetry.requestsPerMinute)
+            var starts: [TableSearchRetry.RequestStart] = []
+            for chunk in chunks {
+                XCTAssertEqual(TableSearchRetry.placeBudgetDelay(now: now, recentStarts: starts, count: chunk.count), 0)
+                starts.append(.init(date: now, count: chunk.count))
+            }
+        }
     }
 
     // MARK: - Scope
@@ -57,6 +80,18 @@ final class TableSearchPlannerTests: XCTestCase {
         let scope = TableSearchPlanner.scope(scopeIds: nil, label: "Sushi", allIds: ["b", "A", "c"])
         XCTAssertEqual(scope.placeIds, ["a", "b", "c"])
         XCTAssertNil(scope.label)
+    }
+
+    func testScopeChecksDisplayedPlacesFirstInDisplayOrder() {
+        let scope = TableSearchPlanner.scope(scopeIds: nil, label: nil, allIds: ["a", "b", "c", "d", "e"],
+                                             displayedIds: ["D", "c", "D", "a"])
+        XCTAssertEqual(scope.placeIds, ["d", "c", "a", "b", "e"])
+        XCTAssertNil(scope.label)
+        let filtered = TableSearchPlanner.scope(scopeIds: ["a", "C", "e"], label: "Sushi", allIds: ["a", "b", "c", "e"],
+                                                displayedIds: ["e", "b", "c"])
+        XCTAssertEqual(filtered.placeIds, ["e", "c", "a"])
+        XCTAssertEqual(filtered.label, "Sushi")
+        XCTAssertEqual(key(scope: ["a", "b", "c"]), key(scope: ["c", "a", "b"]))
     }
 
     func testEmptyChipScopeStaysEmpty() {
