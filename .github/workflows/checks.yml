@@ -201,7 +201,7 @@ jobs:
           MESA_TEST_WITHOUT_BUILDING: "1"
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
-          TEST_RUNNER_SEARCH_EXPECT_FIXED: "0"
+          TEST_RUNNER_SEARCH_EXPECT_FIXED: "1"
         run: bash ci/run_ui_tests.sh locUITests/testSearchKeywordSuggestions search-keyword "${{ steps.setup.outputs.simulator-id }}"
       - name: Run signed-out UI smoke tests
         id: signed_out
