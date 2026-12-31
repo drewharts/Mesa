@@ -23,6 +23,16 @@ enum UITestPlaceDetailHook {
     static func presentFixture(selectedPlaceVM: SelectedPlaceViewModel) {
         #if DEBUG
         var place = DetailPlace()
+        if ProcessInfo.processInfo.environment["UITEST_BEFORE_SANTI"] == "1" {
+            place.id = UUID(uuidString: "4FF2D4C2-D422-4321-BC1E-20FDD34F272D")!
+            place.name = "Santi"
+            place.address = "11 E 53rd St, New York, NY 10022, USA"
+            place.city = "New York"
+            place.categories = ["restaurant"]
+            selectedPlaceVM.selectPlaceAndFetchDetails(place, shouldAnimateMap: false)
+            selectedPlaceVM.isDetailSheetPresented = true
+            return
+        }
         place.name = "Wenwen"
         place.description = "This relaxed Greenpoint spot offers a lively yet conversational Taiwanese dinner setting."
         place.rating = 4.5

@@ -78,8 +78,19 @@ final class MesaSignedInFlowTests: XCTestCase {
         let open = app.buttons["Open place"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 10), "Open place context menu missing")
         attachSystemScreenshot("tables-before-02-list-context-menu")
-        open.tap()
-
+        // Neither place in the CI list has a stored booking link now.
+        // Relaunch the unchanged old UI on Santi, which has a Resy booking link.
+        app.terminate()
+        app.launchEnvironment["UITEST_PRESENT_PLACE_DETAIL"] = "1"
+        app.launchEnvironment["UITEST_BEFORE_SANTI"] = "1"
+        app.launch()
+        waitForMainUI()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let appleAlert = springboard.alerts["Sign in to your Apple Account"]
+        if appleAlert.exists { appleAlert.buttons["Close"].tap() }
+        let trigger = app.buttons["uitest.presentPlaceDetail"]
+        XCTAssertTrue(trigger.waitForExistence(timeout: timeout), "Place detail trigger missing")
+        trigger.tap()
         let title = element("place.detail.title")
         XCTAssertTrue(title.waitForExistence(timeout: timeout), "place detail sheet did not appear")
         sleep(2)
