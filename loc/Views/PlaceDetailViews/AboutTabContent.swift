@@ -81,8 +81,9 @@ struct AboutTabContent: View {
             .environmentObject(profile)
             .environmentObject(userSession)
 
+            // HoldToReviewButton sets place.detail.writeReview on the button itself; setting it here
+            // would override the confirmation card's own identifiers.
             HoldToReviewButton(place: viewModel.place, onTap: onAddPost)
-                .accessibilityIdentifier("place.detail.writeReview")
                 .padding(.top, 15)
                 .padding(.bottom, 12)
 

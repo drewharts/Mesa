@@ -49,6 +49,12 @@ final class MesaVoiceReviewTests: XCTestCase {
 
         let confirmation = app.descendants(matching: .any).matching(identifier: "voiceReview.confirmation").firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: 10), "Confirmation should appear after releasing the hold")
+        var confirmSwipes = 0
+        while confirmation.exists && !onScreen(confirmation) && confirmSwipes < 4 {
+            app.swipeUp()
+            confirmSwipes += 1
+            Thread.sleep(forTimeInterval: 0.5)
+        }
         attach("voice-04-confirmation-accept")
 
         let draft = app.descendants(matching: .any).matching(identifier: "voiceReview.draft").firstMatch
@@ -89,15 +95,34 @@ final class MesaVoiceReviewTests: XCTestCase {
         XCTAssertTrue(trigger.waitForExistence(timeout: timeout), "UI test place-detail trigger did not appear")
         trigger.tap()
 
+        // Expand the sheet from the peek so the Write a Review button is on screen.
+        let header = app.descendants(matching: .any).matching(identifier: A11yID.Place.header).firstMatch
+        _ = header.waitForExistence(timeout: timeout)
+        let handle = header.exists ? header : placeTitle()
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        Thread.sleep(forTimeInterval: 0.8)
+
         let button = app.descendants(matching: .any).matching(identifier: "place.detail.writeReview").firstMatch
         var swipes = 0
-        while !(button.exists && button.isHittable) && swipes < 8 {
+        while !onScreen(button) && swipes < 8 {
             app.swipeUp()
             swipes += 1
             Thread.sleep(forTimeInterval: 0.5)
         }
-        XCTAssertTrue(button.exists && button.isHittable, "Write a Review button not reachable")
+        XCTAssertTrue(onScreen(button), "Write a Review button not on screen")
         return button
+    }
+
+    private func placeTitle() -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: A11yID.Place.title).firstMatch
+    }
+
+    /// Exists, hittable, and fully inside the screen (elements below the fold can still report hittable).
+    private func onScreen(_ element: XCUIElement) -> Bool {
+        guard element.exists, element.isHittable else { return false }
+        let f = element.frame
+        return f.minY > 0 && f.maxY < app.frame.height - 20 && f.height > 0
     }
 
     private func attach(_ name: String) {
