@@ -37,7 +37,8 @@ jobs:
     timeout-minutes: 20
     env:
       SWIFTLINT_VERSION: 0.65.1
-      # SwiftLint on Linux loads SourceKit from a Swift toolchain.
+      # SwiftLint on Linux loads SourceKit from a Swift toolchain. swiftlint-static bundles libxml2/libcurl,
+      # which ubuntu-26.04 no longer ships (the dynamic binary fails with libxml2.so.2 missing).
       SWIFT_TOOLCHAIN_VERSION: 6.2
     steps:
       - uses: actions/checkout@v4
@@ -48,8 +49,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/swift-tc"
           tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP/swift-tc" --strip-components=1
           echo "SWIFTLINT_LIB=$RUNNER_TEMP/swift-tc/usr/lib:$RUNNER_TEMP/swift-tc/usr/lib/swift/linux" >> "$GITHUB_ENV"
-      - name: Install libxml2 (SwiftLint links libxml2.so.2, not preinstalled on ubuntu-26.04)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxml2
       - name: Install SwiftLint ${{ env.SWIFTLINT_VERSION }} (Linux)
         run: |
           mkdir -p "$RUNNER_TEMP/swiftlint"
@@ -57,13 +56,13 @@ jobs:
             "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/swiftlint_linux_amd64.zip"
           unzip -oq "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
           export LD_LIBRARY_PATH="$SWIFTLINT_LIB"
-          "$RUNNER_TEMP/swiftlint/swiftlint" version
+          "$RUNNER_TEMP/swiftlint/swiftlint-static" version
       - name: Write a fresh baseline (artifact only)
         # Lets us regenerate ci/swiftlint-baseline.json from CI (the baseline must come from the same
         # SwiftLint version that checks it). Download the artifact and commit it deliberately.
         run: |
           export LD_LIBRARY_PATH="$SWIFTLINT_LIB"
-          "$RUNNER_TEMP/swiftlint/swiftlint" lint --quiet --write-baseline "$RUNNER_TEMP/fresh-baseline.json" || true
+          "$RUNNER_TEMP/swiftlint/swiftlint-static" lint --quiet --write-baseline "$RUNNER_TEMP/fresh-baseline.json" || true
           cp "$RUNNER_TEMP/fresh-baseline.json" swiftlint-baseline-fresh.json
       - uses: actions/upload-artifact@v4
         with:
@@ -73,7 +72,7 @@ jobs:
         run: |
           export LD_LIBRARY_PATH="$SWIFTLINT_LIB"
           test -f ci/swiftlint-baseline.json || { echo "::error::ci/swiftlint-baseline.json missing; commit the swiftlint-baseline-fresh artifact"; exit 1; }
-          "$RUNNER_TEMP/swiftlint/swiftlint" lint --baseline ci/swiftlint-baseline.json --reporter github-actions-logging --strict
+          "$RUNNER_TEMP/swiftlint/swiftlint-static" lint --baseline ci/swiftlint-baseline.json --reporter github-actions-logging --strict
 
   structure:
     runs-on: ubuntu-latest
