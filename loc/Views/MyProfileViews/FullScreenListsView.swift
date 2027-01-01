@@ -22,6 +22,12 @@ struct FullScreenListsView: View {
     @State private var showingNewListSheet = false
     @State private var showingGoogleMapsImport = false
     @State private var showingCreateTrip = false
+    // This filter belongs only to this presentation; Profile never sees it.
+    @State private var showOnlySharedLists: Bool = false
+
+    private var displayedLists: [LightweightPlaceList] {
+        listsVM.searchPlaceLists(sharedOnly: showOnlySharedLists)
+    }
 
     // MARK: - Body
 
@@ -59,7 +65,7 @@ struct FullScreenListsView: View {
                 onImportCompleted: { listId in
                     Task {
                         await listsVM.reloadListsAfterSearch()
-                        if listsVM.filteredPlaceLists.contains(where: { $0.list_id == listId }) {
+                        if displayedLists.contains(where: { $0.list_id == listId }) {
                             openListOnMap(listId: listId)
                         }
                     }
@@ -77,6 +83,9 @@ struct FullScreenListsView: View {
     /// Opens a list map-first: the profile closes and the map shows the list's pins with the list sheet.
     private func openListOnMap(listId: String) {
         isSearchFocused = false
+        if !listsVM.listSearchText.isEmpty {
+            listsVM.listSearchText = ""
+        }
         profile.selectedListIdForMap = listId
         dismiss()
     }
@@ -105,13 +114,13 @@ struct FullScreenListsView: View {
             HStack(spacing: 8) {
                 FilterChip(
                     label: "All",
-                    isSelected: !listsVM.showOnlySharedLists,
-                    onTap: { listsVM.showOnlySharedLists = false }
+                    isSelected: !showOnlySharedLists,
+                    onTap: { showOnlySharedLists = false }
                 )
                 FilterChip(
                     label: "Shared",
-                    isSelected: listsVM.showOnlySharedLists,
-                    onTap: { listsVM.showOnlySharedLists = true }
+                    isSelected: showOnlySharedLists,
+                    onTap: { showOnlySharedLists = true }
                 )
             }
 
@@ -133,14 +142,15 @@ struct FullScreenListsView: View {
         let hasSearchText = !listsVM.listSearchText.trimmingCharacters(in: .whitespaces).isEmpty
         if listsVM.isLoadingInitialLists && !hasSearchText {
             loadingView
-        } else if !listsVM.filteredPlaceLists.isEmpty {
+        } else if !displayedLists.isEmpty {
             ListCardGrid(
                 listsVM: listsVM,
+                showOnlySharedLists: showOnlySharedLists,
                 placeColors: $placeColors,
                 userId: profile.user?.id ?? "",
                 onListTap: { index in
-                    guard listsVM.filteredPlaceLists.indices.contains(index) else { return }
-                    openListOnMap(listId: listsVM.filteredPlaceLists[index].list_id)
+                    guard displayedLists.indices.contains(index) else { return }
+                    openListOnMap(listId: displayedLists[index].list_id)
                 }
             )
         } else if hasSearchText {

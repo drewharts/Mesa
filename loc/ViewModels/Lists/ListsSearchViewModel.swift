@@ -13,9 +13,6 @@ import CoreLocation
 class ListsSearchViewModel: ObservableObject {
     // MARK: - Published Properties
 
-    /// Show only shared/collaborative lists.
-    @Published var showOnlySharedLists: Bool = false
-
     /// Searching lists state.
     @Published var isSearchingLists: Bool = false
 
@@ -46,13 +43,14 @@ class ListsSearchViewModel: ObservableObject {
 
     // MARK: - Computed Properties
 
-    /// Returns filtered lists based on current filter state.
+    /// Returns the loaded lists without the full-screen search's Shared filter.
     var filteredPlaceLists: [LightweightPlaceList] {
-        guard let dataVM = dataViewModel else { return [] }
-        if showOnlySharedLists {
-            return dataVM.lightweightPlaceLists.filter { $0.isCollaborative }
-        }
-        return dataVM.lightweightPlaceLists
+        dataViewModel?.lightweightPlaceLists ?? []
+    }
+
+    /// Returns only the shared or collaborative lists among the loaded lists.
+    var sharedPlaceLists: [LightweightPlaceList] {
+        filteredPlaceLists.filter { $0.isCollaborative }
     }
 
     /// Count of collaborative lists.
@@ -145,7 +143,6 @@ class ListsSearchViewModel: ObservableObject {
 
     /// Resets search state.
     func resetSearchState() {
-        showOnlySharedLists = false
         isSearchingLists = false
         listSearchText = ""
     }

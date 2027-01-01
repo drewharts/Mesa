@@ -255,7 +255,6 @@ extension locUITests {
               let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
             throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
         }
-        let fixed = env["PROFILE_FILTER_EXPECT_FIXED"] == "1"
         let app = XCUIApplication()
         app.launchEnvironment["UITEST_EMAIL"] = email
         app.launchEnvironment["UITEST_PASSWORD"] = password
@@ -314,30 +313,20 @@ extension locUITests {
 
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(shared.waitForNonExistence(timeout: 10), "List search did not close")
-        if fixed {
-            _ = list.waitForExistence(timeout: 10)
-        }
+        _ = list.waitForExistence(timeout: 10)
         sleep(2)
         attachProfileListsScreenshot(app, "profile-lists-05-returned")
-        if fixed {
-            XCTAssertTrue(list.exists && list.isHittable, "Profile should show CI Test List after leaving the Shared filter")
-        } else {
-            XCTAssertFalse(list.exists && list.isHittable, "Expected the old behavior to leave Profile filtered")
-            XCTAssertTrue(create.exists, "Expected the old behavior to show Create List on Profile")
-        }
+        XCTAssertTrue(list.exists && list.isHittable, "Profile should show CI Test List after leaving the Shared filter")
 
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()
         XCTAssertTrue(shared.waitForExistence(timeout: 15))
         sleep(2)
         attachProfileListsScreenshot(app, "profile-lists-06-reopened")
-        if fixed {
-            XCTAssertTrue(list.exists && list.isHittable, "Reopened list search should show all lists")
-        } else {
-            XCTAssertTrue(create.exists, "Expected the old behavior to keep the Shared filter when reopened")
-        }
+        XCTAssertTrue(list.exists && list.isHittable, "Reopened list search should show all lists")
 
-        // Restore All so later tests start unfiltered; also proves both filters still switch.
+        shared.tap()
+        XCTAssertTrue(create.waitForExistence(timeout: 10), "Shared filter should hide the unshared CI Test List")
         all.tap()
         XCTAssertTrue(list.waitForExistence(timeout: 10), "All filter should show CI Test List")
         app.buttons["Cancel"].firstMatch.tap()

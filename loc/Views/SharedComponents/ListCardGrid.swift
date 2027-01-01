@@ -17,6 +17,7 @@ struct ListCardIndex: Identifiable {
 /// 2-column grid of list cards with context menus and pagination.
 struct ListCardGrid: View {
     @ObservedObject var listsVM: ProfileListsViewModel
+    var showOnlySharedLists: Bool = false
     @Binding var placeColors: [UUID: Color]
     let userId: String
     let onListTap: (Int) -> Void
@@ -25,6 +26,10 @@ struct ListCardGrid: View {
     @State private var listToDelete: LightweightPlaceList?
     @State private var showDeleteConfirmation = false
 
+    private var displayedLists: [LightweightPlaceList] {
+        listsVM.searchPlaceLists(sharedOnly: showOnlySharedLists)
+    }
+
     private let columns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12)
@@ -32,13 +37,13 @@ struct ListCardGrid: View {
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 16) {
-            ForEach(Array(listsVM.filteredPlaceLists.enumerated()), id: \.element.id) { index, list in
+            ForEach(Array(displayedLists.enumerated()), id: \.element.id) { index, list in
                 LightweightProfileListSection(
                     list: list,
                     places: listsVM.lightweightPlaceListPlaces[ListPlaceCount.normalizedId(list.list_id)]
                         ?? listsVM.lightweightPlaceListPlaces[list.list_id]
                         ?? [],
-                    allLists: listsVM.filteredPlaceLists,
+                    allLists: displayedLists,
                     currentIndex: index,
                     placeCount: listsVM.displayedPlaceCount(forListId: list.list_id, metadataCount: list.place_count),
                     placeColors: $placeColors,
@@ -74,10 +79,10 @@ struct ListCardGrid: View {
                     }
                 }
                 .onAppear {
-                    guard listsVM.listSearchText.isEmpty, !listsVM.showOnlySharedLists else { return }
+                    guard listsVM.listSearchText.isEmpty, !showOnlySharedLists else { return }
                     if listsVM.shouldLoadMoreLists(
                         currentItem: list,
-                        filteredLists: listsVM.filteredPlaceLists,
+                        filteredLists: displayedLists,
                         isSearching: false
                     ) {
                         Task { await listsVM.loadMoreLists() }

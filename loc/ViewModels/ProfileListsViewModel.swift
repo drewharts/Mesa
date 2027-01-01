@@ -161,12 +161,6 @@ class ProfileListsViewModel: ObservableObject {
         set { legacyLoadingViewModel.loadingListIds = newValue }
     }
 
-    /// Show only shared/collaborative lists.
-    var showOnlySharedLists: Bool {
-        get { searchViewModel.showOnlySharedLists }
-        set { searchViewModel.showOnlySharedLists = newValue }
-    }
-
     /// Searching lists state.
     var isSearchingLists: Bool {
         get { searchViewModel.isSearchingLists }
@@ -205,9 +199,14 @@ class ProfileListsViewModel: ObservableObject {
 
     // MARK: - Computed Properties
 
-    /// Returns filtered lists based on current filter state.
+    /// Returns the loaded lists without the full-screen search's Shared filter.
     var filteredPlaceLists: [LightweightPlaceList] {
         searchViewModel.filteredPlaceLists
+    }
+
+    /// Returns lists for the full-screen search, optionally limited to shared lists.
+    func searchPlaceLists(sharedOnly: Bool) -> [LightweightPlaceList] {
+        sharedOnly ? searchViewModel.sharedPlaceLists : searchViewModel.filteredPlaceLists
     }
 
     /// Count of collaborative lists.
