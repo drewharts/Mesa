@@ -256,17 +256,26 @@ jobs:
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
           TEST_RUNNER_TRAVEL_EXPECT_FIXED: "1"
         run: bash ci/run_ui_tests.sh locUITests/testTravelTimeWhenLocationArrives travel-time "${{ steps.setup.outputs.simulator-id }}"
+      - name: Run profile lists filter flow
+        id: profile_lists
+        continue-on-error: true
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && steps.build.outcome == 'success' }}
+        env:
+          MESA_TEST_WITHOUT_BUILDING: "1"
+          TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
+          TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
+        run: bash ci/run_ui_tests.sh locUITests/testProfileListsAfterSharedFilter profile-lists "${{ steps.setup.outputs.simulator-id }}"
       - name: Failing UI tests
-        if: ${{ !cancelled() && env.RUN_UI == 'true' && (steps.signed_out.outcome == 'failure' || steps.signed_in.outcome == 'failure' || steps.pin_tap.outcome == 'failure' || steps.voice_review.outcome == 'failure' || steps.search_keyword.outcome == 'failure' || steps.travel_time.outcome == 'failure') }}
+        if: ${{ !cancelled() && env.RUN_UI == 'true' && (steps.signed_out.outcome == 'failure' || steps.signed_in.outcome == 'failure' || steps.pin_tap.outcome == 'failure' || steps.voice_review.outcome == 'failure' || steps.search_keyword.outcome == 'failure' || steps.travel_time.outcome == 'failure' || steps.profile_lists.outcome == 'failure') }}
         run: |
-          for b in signed-out signed-in find-table pin-tap voice-review search-keyword travel-time; do
+          for b in signed-out signed-in find-table pin-tap voice-review search-keyword travel-time profile-lists; do
             [ -d "$RUNNER_TEMP/ui-$b.xcresult" ] && python3 ci/print_xcresult_failures.py "$RUNNER_TEMP/ui-$b.xcresult" || true
           done
       - name: Export screenshots
         if: ${{ !cancelled() && env.RUN_UI == 'true' }}
         run: |
           mkdir -p screenshots
-          for b in signed-out signed-in find-table pin-tap voice-review search-keyword travel-time; do
+          for b in signed-out signed-in find-table pin-tap voice-review search-keyword travel-time profile-lists; do
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ui-$b.xcresult" --output-path "screenshots/$b" || true
           done
           ls -R screenshots | head -80

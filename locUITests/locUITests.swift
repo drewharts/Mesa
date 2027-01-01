@@ -245,3 +245,110 @@ extension locUITests {
         add(attachment)
     }
 }
+
+extension locUITests {
+    /// Filters the full-screen list search to Shared, leaves it, and checks that Profile shows all lists again.
+    func testProfileListsAfterSharedFilter() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["TEST_ACCOUNT_EMAIL"], !email.isEmpty,
+              let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
+        }
+        let fixed = env["PROFILE_FILTER_EXPECT_FIXED"] == "1"
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_EMAIL"] = email
+        app.launchEnvironment["UITEST_PASSWORD"] = password
+        app.launch()
+        defer { app.terminate() }
+
+        let profile = app.descendants(matching: .any).matching(identifier: A11yID.Tab.profile).firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if profile.exists && profile.isHittable { break }
+            for id in ["onboarding.suggested.done", "onboarding.contacts.decline", "import.photos.tooltip.dismiss", "import.cancel"] {
+                let button = app.descendants(matching: .any).matching(identifier: id).firstMatch
+                if button.exists && button.isHittable { button.tap() }
+            }
+            for label in ["Not Now", "Skip", "Later", "Done", "Maybe Later"] {
+                let button = app.buttons[label]
+                if button.exists && button.isHittable { button.tap() }
+            }
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
+            if allow.exists { allow.tap() }
+            sleep(2)
+        }
+        XCTAssertTrue(profile.exists && profile.isHittable, "Main tab bar did not appear")
+        attachProfileListsScreenshot(app, "profile-lists-01-map")
+        profile.tap()
+
+        let list = app.descendants(matching: .any)
+            .matching(identifier: A11yID.Profile.listRow)
+            .matching(NSPredicate(format: "label CONTAINS %@", "CI Test List")).firstMatch
+        let search = app.staticTexts["Search lists..."].firstMatch
+        guard list.waitForExistence(timeout: 30), search.waitForExistence(timeout: 10) else {
+            attachProfileListsScreenshot(app, "profile-lists-failure-profile")
+            XCTFail("CI Test List or list search missing from Profile")
+            return
+        }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.70))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+        attachProfileListsScreenshot(app, "profile-lists-02-profile")
+
+        search.tap()
+        let shared = app.buttons["Shared"].firstMatch
+        let all = app.buttons["All"].firstMatch
+        XCTAssertTrue(shared.waitForExistence(timeout: 15), "Shared filter did not appear")
+        XCTAssertTrue(list.waitForExistence(timeout: 15), "CI Test List missing from list search")
+        sleep(1)
+        attachProfileListsScreenshot(app, "profile-lists-03-search")
+
+        shared.tap()
+        let create = app.staticTexts["Create List"].firstMatch
+        let hidden = create.waitForExistence(timeout: 10)
+        sleep(1)
+        attachProfileListsScreenshot(app, "profile-lists-04-shared")
+        XCTAssertTrue(hidden, "Shared filter did not hide the unshared CI Test List")
+
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(shared.waitForNonExistence(timeout: 10), "List search did not close")
+        if fixed {
+            _ = list.waitForExistence(timeout: 10)
+        }
+        sleep(2)
+        attachProfileListsScreenshot(app, "profile-lists-05-returned")
+        if fixed {
+            XCTAssertTrue(list.exists && list.isHittable, "Profile should show CI Test List after leaving the Shared filter")
+        } else {
+            XCTAssertFalse(list.exists && list.isHittable, "Expected the old behavior to leave Profile filtered")
+            XCTAssertTrue(create.exists, "Expected the old behavior to show Create List on Profile")
+        }
+
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        XCTAssertTrue(shared.waitForExistence(timeout: 15))
+        sleep(2)
+        attachProfileListsScreenshot(app, "profile-lists-06-reopened")
+        if fixed {
+            XCTAssertTrue(list.exists && list.isHittable, "Reopened list search should show all lists")
+        } else {
+            XCTAssertTrue(create.exists, "Expected the old behavior to keep the Shared filter when reopened")
+        }
+
+        // Restore All so later tests start unfiltered; also proves both filters still switch.
+        all.tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "All filter should show CI Test List")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(shared.waitForNonExistence(timeout: 10))
+    }
+
+    /// Attaches a profile lists screenshot that survives passing runs.
+    private func attachProfileListsScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
