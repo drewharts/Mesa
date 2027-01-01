@@ -58,38 +58,27 @@ class AISuggestionsViewModel: ObservableObject {
 
         print("🤖 [AISuggestionsViewModel] Starting search for: '\(query)'")
 
-        await withCheckedContinuation { continuation in
+        let response: (results: [DetailPlace]?, error: String?) = await withCheckedContinuation { continuation in
             searchService.searchAISuggestions(
                 query: query,
                 latitude: latitude,
                 longitude: longitude,
-                onResultsUpdated: { [weak self] results in
-                    guard let self = self else {
-                        continuation.resume()
-                        return
-                    }
-
-                    print("🤖 [AISuggestionsViewModel] Received \(results.count) suggestions")
-                    for (index, place) in results.prefix(3).enumerated() {
-                        print("   \(index + 1). \(place.name) - \(place.aiSuggestionReason ?? "no reason")")
-                    }
-
-                    self.suggestions = results
-                    self.isLoading = false
-                    continuation.resume()
+                onResultsUpdated: { results in
+                    continuation.resume(returning: (results: results, error: nil))
                 },
-                onError: { [weak self] errorMessage in
-                    guard let self = self else {
-                        continuation.resume()
-                        return
-                    }
-
-                    print("🤖 [AISuggestionsViewModel] Error: \(errorMessage)")
-                    self.error = errorMessage
-                    self.isLoading = false
-                    continuation.resume()
+                onError: { errorMessage in
+                    continuation.resume(returning: (results: nil, error: errorMessage))
                 }
             )
         }
+        guard !Task.isCancelled else { return }
+        if let results = response.results {
+            print("🤖 [AISuggestionsViewModel] Received \(results.count) suggestions")
+            suggestions = results
+        } else {
+            print("🤖 [AISuggestionsViewModel] Error: \(response.error ?? "")")
+            error = response.error
+        }
+        isLoading = false
     }
 }

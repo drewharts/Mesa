@@ -214,6 +214,7 @@ jobs:
           TEST_RUNNER_SEARCH_EXPECT_FIXED: "1"
           TEST_RUNNER_SEARCH_NEARBY_EXPECT_FIXED: "1"
           TEST_RUNNER_SEARCH_DELAY_PIZZA: "1"
+          TEST_RUNNER_SEARCH_ERASE_EXPECT_FIXED: "1"
         run: bash ci/run_ui_tests.sh locUITests/testSearchKeywordSuggestions search-keyword "${{ steps.setup.outputs.simulator-id }}"
       - name: Run signed-in UI smoke tests
         id: signed_in
