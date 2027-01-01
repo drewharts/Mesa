@@ -124,6 +124,31 @@ final class locUITests: XCTestCase {
             }
             attachSearchScreenshot(app, String(format: "search-%02d-", step + 3) + query + "-expanded")
             let label = row.exists ? row.label : ""
+            if query == "tea" && visible {
+                Thread.sleep(forTimeInterval: 1)
+                let nearby = app.buttons.matching(identifier: A11yID.Search.nearbyPlace).firstMatch
+                let nearbyExists = nearby.exists
+                let nearbyVisible = nearbyExists && searchElementVisible(nearby, app: app)
+                print("SEARCH_NEARBY_RESULT exists=" + String(nearbyExists) + " visible=" + String(nearbyVisible)
+                      + " keyboard=" + String(app.keyboards.firstMatch.exists))
+                if env["SEARCH_NEARBY_EXPECT_FIXED"] == "1" {
+                    XCTAssertTrue(nearbyVisible, "Expanding nearby search results should reveal a nearby place")
+                    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Keyboard should close when browsing nearby places")
+                }
+
+                let toggle = app.buttons[A11yID.Search.nearbyToggle]
+                XCTAssertTrue(toggle.exists && toggle.isHittable, "Nearby toggle should remain available")
+                toggle.tap()
+                XCTAssertTrue(nearby.waitForNonExistence(timeout: 5), "Collapsing nearby results should hide them")
+                Thread.sleep(forTimeInterval: 0.8)
+                attachSearchScreenshot(app, "search-10-tea-collapsed")
+
+                field.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "Tapping search should reopen the keyboard")
+                XCTAssertEqual(field.value as? String, query)
+                Thread.sleep(forTimeInterval: 1)
+                attachSearchScreenshot(app, "search-11-tea-refocused")
+            }
             print("SEARCH_KEYWORD_RESULT query=" + query + " label=" + label)
             if env["SEARCH_EXPECT_FIXED"] == "1" {
                 XCTAssertEqual(label, query == "bar" ? "Bar nearby" : "Tea nearby")

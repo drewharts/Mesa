@@ -136,6 +136,7 @@ struct KeywordResultsView: View {
                         }
                     }
                     .buttonStyle(PlainButtonStyle())
+                    .accessibilityIdentifier("search.nearby.toggle")
 
                     Spacer()
 
@@ -188,6 +189,7 @@ struct KeywordResultsView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PlainButtonStyle())
+                        .accessibilityIdentifier("search.nearby.place")
 
                         if index < keywordResults.count - 1 || hasMoreResults {
                             Divider()
