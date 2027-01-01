@@ -311,9 +311,9 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **How to reach it:** Tab bar -> Map -> "Search Mesa" pill.
 - **Main views/files:** loc/Views/Search/ (SearchPageViewWrapper, SearchPageView, SearchHeaderView, SearchContentView, SearchResultsView, AISuggestionsSection), loc/Views/Map/MapSearchBar.swift
 - **ViewModels/services:** loc/ViewModels/Search/SearchViewModel.swift (150 ms debounce places/users/keywords, 500 ms AI), SearchCoordinatorViewModel.swift, SearchPageViewModel.swift, AISuggestionsViewModel.swift; loc/Services/PlaceSearchService.swift, RecentSearchesService.swift, KeywordMappingService, ProfilePhotoCache; UserService.searchUsers
-- **Accessibility identifiers:** `search.field` (loc/Views/Search/SearchHeaderView.swift:68); `search.cancel` (loc/Views/Search/SearchHeaderView.swift:93)
+- **Accessibility identifiers:** `search.field` (loc/Views/Search/SearchHeaderView.swift:68); `search.cancel` (loc/Views/Search/SearchHeaderView.swift:93); `search.nearby.toggle` (loc/Views/Search/SearchResultsView.swift:143); `search.nearby.place` (loc/Views/Search/SearchResultsView.swift:196)
 - **Backend / Supabase:** `GET /search/suggestions` (provider local_first), `GET /search/place-details`, `POST /search/ai-suggestions` (all Mesa-backend routes/search.py); Supabase RPC search_places_by_types (keyword results), search_cities; user search via UserService.
-- **Known caveats:** Sheet is `.large` detent with interactiveDismissDisabled; leave via Cancel (search.cancel). On dismiss MainView handles pending place detail, keyword popup, region focus, and coordinate pin drop. Mode resets to Places on open. No voice search for the search bar (speech is only for voice reviews).
+- **Known caveats:** Sheet is `.large` detent with interactiveDismissDisabled; leave via Cancel (search.cancel). On dismiss MainView handles pending place detail, keyword popup, region focus, and coordinate pin drop. Mode resets to Places on open. Expanding the nearby category results dismisses the keyboard so those places are visible; tapping the search field brings the keyboard back. Regression test: `locUITests/testSearchKeywordSuggestions`. No voice search for the search bar (speech is only for voice reviews).
 
 ### Recent searches
 - **Purpose:** Shows recently selected places/users when the search field is empty.
@@ -912,6 +912,8 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `profile.lists.add` | `loc/Views/SharedComponents/ListActionsMenu.swift:43` | "+" Menu next to lists search bar | profile-lists-menu |
 | `search.cancel` | `loc/Views/Search/SearchHeaderView.swift:93` | Search Cancel button | search |
 | `search.field` | `loc/Views/Search/SearchHeaderView.swift:68` | Search text field | search |
+| `search.nearby.place` | `loc/Views/Search/SearchResultsView.swift:196` | Expanded nearby search result | search |
+| `search.nearby.toggle` | `loc/Views/Search/SearchResultsView.swift:143` | Expand or collapse nearby search results | search |
 | `settings.deleteAccount` | `loc/Views/MyProfileViews/AccountMenuView.swift:95` | Delete Account menu item | delete-account |
 | `settings.editProfile` | `loc/Views/MyProfileViews/AccountMenuView.swift:65` | Edit Profile menu item | account-menu |
 | `settings.feedback` | `loc/Views/MyProfileViews/AccountMenuView.swift:75` | Send Feedback menu item | account-menu |

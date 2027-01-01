@@ -4,22 +4,23 @@
 After any change that affects what a user sees or does (UI, navigation, map behavior, import flows), and before telling Drew it works. Unit tests alone do not prove a flow works.
 
 ## Background
-- The agent box has no Xcode or simulator. Verification happens in GitHub Actions on a macOS runner: `.github/workflows/checks.yml` runs lint, duplicate-type check, version check, unit tests (`locTests`), and a **ui-smoke** job (XCUITest in `locUITests/`, using `A11yID` constants for accessibility identifiers) on an iOS simulator. UI smoke is non-blocking for now; unit tests gate TestFlight.
-- Signed-in flows (Explore, Profile, lists) run in `ui-smoke` using the CI test account. Secret names: `TEST_ACCOUNT_EMAIL`, `TEST_ACCOUNT_PASSWORD` (forwarded as `TEST_RUNNER_TEST_ACCOUNT_*`). The test passes them to the app as launch environment `UITEST_EMAIL`/`UITEST_PASSWORD`; a DEBUG-only hook in `LoginView` signs in programmatically (no typing). Never add an auth bypass to Release builds; the testflight.yml guard step enforces this. Without the secrets the signed-in tests skip.
+- The agent box has no Xcode or simulator. Verification happens in GitHub Actions on a macOS runner: `.github/workflows/checks.yml` runs lint, duplicate-type check and version check on Ubuntu, and one macOS **ios-tests** job that builds once, runs unit tests (`locTests`), then runs UI smoke steps (XCUITest in `locUITests/`, using `A11yID` constants for accessibility identifiers) on an iOS simulator. UI smoke is non-blocking for now; unit tests gate TestFlight.
+- Signed-in flows (Explore, Profile, lists) run in the UI smoke steps of `ios-tests` using the CI test account. Secret names: `TEST_ACCOUNT_EMAIL`, `TEST_ACCOUNT_PASSWORD` (forwarded as `TEST_RUNNER_TEST_ACCOUNT_*`). The test passes them to the app as launch environment `UITEST_EMAIL`/`UITEST_PASSWORD`; a DEBUG-only hook in `LoginView` signs in programmatically (no typing). Never add an auth bypass to Release builds; the testflight.yml guard step enforces this. Without the secrets the signed-in tests skip.
 - Never run `xcodebuild` expecting it to work locally. (CLAUDE.md's "don't run xcodebuild" applies to Drew's machine; for agents CI is the way.)
 
 ## Steps
 1. Locate the feature: open `FEATURE_MAP.md`, find the feature, note its files and accessibility IDs.
 2. Run cheap local checks: `python3 ci/check_duplicate_types.py`, `git diff --stat`, re-read braces around every edit (see `wrong-type-placement.md`).
 3. Commit to a feature branch and push it (never `main`; only push when Drew's instructions allow pushing). Pushing to `testflight` triggers a TestFlight upload, so do **not** use it for verification.
-4. Find the run: `gh run list --branch <branch> --limit 3`, then `gh run watch <id>`.
+4. Find the run: `gh run list --branch <branch> --limit 3`, then poll with `gh run view <id>`. Feature branches must start with `feature/` to trigger Checks on push.
 5. Download artifacts: `gh run download <id> -n smoke-screenshots -D /tmp/run-<id>/shots` and the xcresult (list artifacts with `gh run view <id>`; exact artifact names are defined in checks.yml, use `gh run download <id> -n <name> -D /tmp/run-<id>/<dir>`).
 6. Look at the screenshots with the Read tool (it renders PNGs). Check: right screen, no blank map, no spinner stuck, identifiers present.
 7. Read logs: `gh run view <id> --log-failed`; for xcresult details on a Mac `xcrun xcresulttool get test-results summary --path <x>.xcresult`; on Linux grep the uploaded `.log` files for `error:` and `Test Case .* failed`.
 8. If a flow is missing, add one (below), push again, repeat.
 
 ## Adding a new flow (XCUITest)
-- File under `locUITests/`, class `...SmokeTests`. Use constants, never raw strings: `app.buttons[A11yID.Tab.explore]`.
+- Add the test to an existing file under `locUITests/`, or add a new `...SmokeTests` file to the `locUITests` target in `project.pbxproj` (the folder is not synchronized). Use `A11yID` constants: `app.buttons[A11yID.Tab.explore]`.
+- Run the test from `.github/workflows/checks.yml` with `bash ci/run_ui_tests.sh <TestClass/testMethod> <label> <simulator-id>` (after signed-out UI tests if it leaves the app signed in), and add its label to the screenshot export step so its screenshots reach `smoke-screenshots`. Confirm the log says the test executed.
 - Launch: `let app = XCUIApplication(); app.launch()`.
 - Wait, don't sleep: `XCTAssertTrue(el.waitForExistence(timeout: 10))`.
 - Screenshot every step so the reviewer sees it:
@@ -29,7 +30,7 @@ After any change that affects what a user sees or does (UI, navigation, map beha
   add(att)
   ```
 - Need a new identifier? Add `.accessibilityIdentifier("area.element")` in the app (scheme in FEATURE_MAP.md), add it to `A11yID`, and add a row to FEATURE_MAP.md.
-- If the flow needs sign-in, guard with `try XCTSkipUnless(ProcessInfo.processInfo.environment["TEST_ACCOUNT"] != nil)` so it skips cleanly.
+- If the flow needs sign-in, read `ProcessInfo.processInfo.environment["TEST_ACCOUNT_EMAIL"]` and `"TEST_ACCOUNT_PASSWORD"` (CI forwards them with the `TEST_RUNNER_` prefix), throw `XCTSkip("...")` when either is missing, and pass them as `UITEST_EMAIL` and `UITEST_PASSWORD` launch environment values. See `locUITests/testProfileListsAfterSharedFilter` in `locUITests/locUITests.swift`.
 
 ## Mapping a vague bug report to UI (worked example)
 Report: "the map didn't reset after leaving a trip".
