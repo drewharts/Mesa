@@ -27,6 +27,8 @@ class TravelTimeViewModel: ObservableObject {
     // MARK: - Private State
     /// Tracks the place ID of the most recent request to discard stale results.
     private var currentRequestPlaceId: UUID?
+    /// Prevents later location updates from issuing duplicate routing requests.
+    private var hasStartedCalculation = false
 
     // MARK: - Initialization
     init() {
@@ -41,12 +43,29 @@ class TravelTimeViewModel: ObservableObject {
         self.place = place
         if isNewPlace {
             currentRequestPlaceId = place?.id
-            travelTime = "Calculating..."
+            hasStartedCalculation = false
+            travelTime = place != nil && place?.coordinate == nil ? "N/A" : "Calculating..."
             travelTimes = [:]
             collapseMenu()
         }
     }
     
+    /// Keeps refreshed coordinates for the same place without discarding an existing travel time.
+    func refreshPlace(_ refreshed: DetailPlace?) {
+        guard let refreshed else { return }
+        place = refreshed
+        if !hasStartedCalculation {
+            travelTime = refreshed.coordinate == nil ? "N/A" : "Calculating..."
+        }
+    }
+
+    /// Starts calculating when the user's location becomes available after the place opened.
+    func loadIfNeeded(from userCoordinate: CLLocationCoordinate2D?) {
+        guard let userCoordinate, !hasStartedCalculation,
+              let place, place.coordinate != nil else { return }
+        updateTravelTime(for: place, from: userCoordinate)
+    }
+
     // MARK: - Travel Time Management
 
     /// Fetches travel times for all transport modes and updates published state.
@@ -54,11 +73,13 @@ class TravelTimeViewModel: ObservableObject {
         let requestPlaceId = place.id
         currentRequestPlaceId = requestPlaceId
 
+        self.place = place
         guard let placeCoordinate = place.coordinate else {
             travelTime = "N/A"
             travelTimes = [:]
             return
         }
+        hasStartedCalculation = true
 
         MapKitService.shared.calculateTravelTimes(from: userCoordinate, to: placeCoordinate) { [weak self] results, error in
             DispatchQueue.main.async {

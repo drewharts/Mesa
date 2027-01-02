@@ -54,7 +54,7 @@ final class MesaPinTapAnimationTests: XCTestCase {
         let secondFrames = FrameRecorder()
         secondFrames.start()
         Thread.sleep(forTimeInterval: 0.15)
-        let tappedRealPin = tapAnotherVisibleAnnotation()
+        let tappedRealPin = try tapAnotherVisibleAnnotation()
         if !tappedRealPin {
             second.tap()
         }
@@ -71,7 +71,7 @@ final class MesaPinTapAnimationTests: XCTestCase {
     }
 
     /// Tries to tap a visible map annotation that is not the current title control or the test hooks.
-    private func tapAnotherVisibleAnnotation() -> Bool {
+    private func tapAnotherVisibleAnnotation() throws -> Bool {
         let hooks: Set<String> = [
             A11yID.UITest.presentPlaceDetail,
             A11yID.UITest.presentSecondPlaceDetail,
@@ -80,18 +80,22 @@ final class MesaPinTapAnimationTests: XCTestCase {
             A11yID.Place.detail,
             "map.placesHere"
         ]
-        let candidates = app.descendants(matching: .any).matching(NSPredicate(format: "isHittable == 1"))
-        let count = min(candidates.count, 40)
-        for i in 0..<count {
-            let el = candidates.element(boundBy: i)
-            let id = el.identifier
-            let label = el.label
-            if hooks.contains(id) { continue }
-            if label == "Wenwen" || label == "Present place detail" || label == "Present second place detail" { continue }
-            let frame = el.frame
-            guard frame.minY > 80, frame.maxY < app.frame.height * 0.65, frame.width < 80, frame.height < 80 else {
-                continue
-            }
+        // XCTest rejects isHittable in query predicates. Filter a snapshot first,
+        // then check the XCUIElement property on the remaining candidates.
+        let root = try app.snapshot()
+        var pending = [root]
+        var inspected = 0
+        while let node = pending.popLast(), inspected < 40 {
+            pending.append(contentsOf: node.children.reversed())
+            if hooks.contains(node.identifier) { continue }
+            if node.label == "Wenwen" || node.label == "Present place detail" || node.label == "Present second place detail" { continue }
+            let frame = node.frame
+            guard frame.minY > 80, frame.maxY < root.frame.height * 0.65,
+                  frame.width > 0, frame.height > 0, frame.width < 80, frame.height < 80 else { continue }
+            inspected += 1
+            let predicate = NSPredicate(format: "identifier == %@ AND label == %@", node.identifier, node.label)
+            let el = app.descendants(matching: node.elementType).matching(predicate).firstMatch
+            guard el.exists, el.frame == frame, el.isHittable else { continue }
             el.tap()
             return true
         }

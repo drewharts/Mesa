@@ -20,7 +20,7 @@ struct TableSearchKey: Hashable {
         self.listId = listId
         self.request = TableSearchRequestKey(partySize: request.partySize, date: request.date,
                                              timeStart: request.timeStart, timeEnd: request.timeEnd)
-        self.scope = scope.placeIds.joined(separator: ",")
+        self.scope = scope.placeIds.sorted().joined(separator: ",")
     }
 }
 

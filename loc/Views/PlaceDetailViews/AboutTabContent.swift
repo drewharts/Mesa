@@ -41,6 +41,9 @@ struct AboutTabContent: View {
             // NOTE: CustomPlaceCreatorView moved to PlaceDetailTabsView type row
             // Photos are rendered above this stack (under the hours pill) by PlaceDetailTabsView.
 
+            // Live open tables right at the top when the place supports inline times.
+            PlaceTimesSection(viewModel: placeTimesViewModel)
+
             // Rating, summary, Reserve/Website/Call. Write a Review is placed after Videos.
             if let place = viewModel.place {
                 PlaceInfoSection(
@@ -55,8 +58,6 @@ struct AboutTabContent: View {
                     waitInfo: damnlinesWaitViewModel.info
                 )
             }
-
-            PlaceTimesSection(viewModel: placeTimesViewModel)
 
             PlaceInsightsSection(viewModel: insightsViewModel)
                 .padding(.bottom, 12)
@@ -80,8 +81,9 @@ struct AboutTabContent: View {
             .environmentObject(profile)
             .environmentObject(userSession)
 
-            GlassComposerButton(icon: "square.and.pencil", text: "Write a Review", action: onAddPost)
-                .accessibilityIdentifier("place.detail.writeReview")
+            // HoldToReviewButton sets place.detail.writeReview on the button itself; setting it here
+            // would override the confirmation card's own identifiers.
+            HoldToReviewButton(place: viewModel.place, onTap: onAddPost)
                 .padding(.top, 15)
                 .padding(.bottom, 12)
 
@@ -108,9 +110,12 @@ struct AboutTabContent: View {
         .task(id: viewModel.placeId) {
             await damnlinesWaitViewModel.load(placeId: viewModel.placeId)
         }
-        .task(id: "\(viewModel.placeId)|\(reservationViewModel.provider(forPlaceId: viewModel.placeId) ?? "")") {
+        .task(id: viewModel.placeId) {
+            await reservationViewModel.loadTimesProvider(placeId: viewModel.placeId)
+        }
+        .task(id: "\(viewModel.placeId)|\(reservationViewModel.timesProvider(forPlaceId: viewModel.placeId) ?? "")") {
             await placeTimesViewModel.begin(placeId: viewModel.placeId,
-                                            provider: reservationViewModel.provider(forPlaceId: viewModel.placeId))
+                                            provider: reservationViewModel.timesProvider(forPlaceId: viewModel.placeId))
         }
         .onReceive(insightsViewModel.$priorityPhotoURLs) { urls in
             viewModel.placePhotosViewModel.priorityPhotoURLs = urls

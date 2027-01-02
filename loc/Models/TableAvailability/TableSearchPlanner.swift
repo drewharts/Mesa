@@ -23,18 +23,34 @@ enum TableSearchPlanner {
     static let chunkSize = 150
     /// Requests in flight at once.
     static let maxConcurrentChunks = 3
+    /// The first wave sends small requests (the backend's fast path for 10 or fewer) so results show quickly.
+    static let firstChunkSize = 10
 
     /// Chooses the places to check: the chip/search scope when one is active, else every place of the list
-    /// (the whole-list index when known, otherwise the loaded places). Ids are lowercased, de-duplicated and sorted.
-    static func scope(scopeIds: Set<String>?, label: String?, allIds: Set<String>) -> TableSearchScope {
-        if let scopeIds {
-            return TableSearchScope(placeIds: scopeIds.map { $0.lowercased() }.uniqueSorted(), label: label)
+    /// (the whole-list index when known, otherwise the loaded places). Ids are lowercased and de-duplicated.
+    /// Displayed places come first, in the order the list shows them; unloaded places follow, sorted.
+    static func scope(scopeIds: Set<String>?, label: String?, allIds: Set<String>,
+                      displayedIds: [String] = []) -> TableSearchScope {
+        let members = Set((scopeIds ?? allIds).map { $0.lowercased() })
+        var seen = Set<String>()
+        var ordered: [String] = []
+        for raw in displayedIds {
+            let id = raw.lowercased()
+            if members.contains(id), seen.insert(id).inserted { ordered.append(id) }
         }
-        return TableSearchScope(placeIds: allIds.map { $0.lowercased() }.uniqueSorted(), label: nil)
+        ordered += members.subtracting(seen).sorted()
+        return TableSearchScope(placeIds: ordered, label: scopeIds == nil ? nil : label)
+    }
+
+    /// Splits ids into consecutive chunks: three small ones for the first wave, then at most `chunkSize` each.
+    static func chunks(_ ids: [String]) -> [[String]] {
+        let first = min(ids.count, firstChunkSize * maxConcurrentChunks)
+        return chunks(Array(ids.prefix(first)), size: firstChunkSize)
+            + chunks(Array(ids.dropFirst(first)), size: chunkSize)
     }
 
     /// Splits ids into consecutive chunks of at most `size`.
-    static func chunks(_ ids: [String], size: Int = chunkSize) -> [[String]] {
+    static func chunks(_ ids: [String], size: Int) -> [[String]] {
         guard size > 0, !ids.isEmpty else { return [] }
         return stride(from: 0, to: ids.count, by: size).map { Array(ids[$0..<min($0 + size, ids.count)]) }
     }
@@ -68,9 +84,4 @@ enum TableSearchPlanner {
     private static func isChecked(_ place: PlaceTableAvailability) -> Bool {
         place.status == .available || place.status == .noTables
     }
-}
-
-private extension Array where Element == String {
-    /// Sorted with duplicates removed.
-    func uniqueSorted() -> [String] { Array(Set(self)).sorted() }
 }

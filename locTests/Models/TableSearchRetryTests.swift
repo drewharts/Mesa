@@ -3,7 +3,7 @@
 //  locTests
 //
 //  Retry/pacing for Find a table: 429 honors Retry-After, transient errors back off,
-//  and starts stay within the backend's 6 requests per minute.
+//  and starts stay within the backend's 30 requests per minute.
 //
 
 import XCTest
@@ -40,15 +40,27 @@ final class TableSearchRetryTests: XCTestCase {
         XCTAssertEqual(TableSearchRetry.retryDelay(error: .failed, attempt: 1), 0)
     }
 
-    // MARK: - Pacing (6/min)
+    // MARK: - Pacing (30/min)
 
-    func testPacingAllowsUpToSixStartsInAWindow() {
+    func testPacingAllowsUpToThirtyStartsInAWindow() {
         let now = Date(timeIntervalSince1970: 1_000_000)
-        let five = (0..<5).map { now.addingTimeInterval(Double($0)) }
+        let five = (0..<29).map { now.addingTimeInterval(Double($0) / 10) }
         XCTAssertEqual(TableSearchRetry.pacingDelay(now: now.addingTimeInterval(5), recentStarts: five), 0)
         let six = five + [now.addingTimeInterval(5)]
         XCTAssertEqual(TableSearchRetry.pacingDelay(now: now.addingTimeInterval(5), recentStarts: six), 55,
                        accuracy: 0.01)
+    }
+
+    func testPacingWaitsForPlaceIdBudget() {
+        let now = Date(timeIntervalSince1970: 3_000_000)
+        let starts = (0..<8).map { TableSearchRetry.RequestStart(date: now.addingTimeInterval(Double($0)), count: 150) }
+        XCTAssertEqual(TableSearchRetry.placeIdsPerMinute, 1200)
+        XCTAssertEqual(TableSearchRetry.placeBudgetDelay(now: now.addingTimeInterval(10),
+                                                         recentStarts: Array(starts.prefix(7)), count: 150), 0)
+        XCTAssertEqual(TableSearchRetry.placeBudgetDelay(now: now.addingTimeInterval(10),
+                                                         recentStarts: starts, count: 10), 50, accuracy: 0.01)
+        XCTAssertEqual(TableSearchRetry.placeBudgetDelay(now: now.addingTimeInterval(60),
+                                                         recentStarts: starts, count: 150), 0)
     }
 
     func testPacingIgnoresStartsOutsideTheWindow() {
@@ -58,7 +70,7 @@ final class TableSearchRetryTests: XCTestCase {
     }
 
     func testNewYorkListWithLargeChunksNeedsNoPacingWait() {
-        // 458 places at 150/chunk = 4 requests, under 6/min, so a full search can start immediately.
+        // 458 places: 6 requests, under 30/min, so the whole search can start immediately.
         let now = Date(timeIntervalSince1970: 2_000_000)
         let fourStarts = (0..<4).map { now.addingTimeInterval(Double($0)) }
         XCTAssertEqual(TableSearchRetry.pacingDelay(now: now.addingTimeInterval(3), recentStarts: fourStarts), 0)

@@ -120,6 +120,10 @@ struct KeywordResultsView: View {
                 // Header with collapse toggle and View All button
                 HStack(spacing: 6) {
                     Button(action: {
+                        if isCollapsed {
+                            // Browsing nearby places needs the space covered by the keyboard.
+                            UIApplication.shared.endEditing()
+                        }
                         withAnimation(.easeInOut(duration: 0.2)) {
                             isCollapsed.toggle()
                         }
@@ -136,6 +140,7 @@ struct KeywordResultsView: View {
                         }
                     }
                     .buttonStyle(PlainButtonStyle())
+                    .accessibilityIdentifier("search.nearby.toggle")
 
                     Spacer()
 
@@ -188,6 +193,7 @@ struct KeywordResultsView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PlainButtonStyle())
+                        .accessibilityIdentifier("search.nearby.place")
 
                         if index < keywordResults.count - 1 || hasMoreResults {
                             Divider()

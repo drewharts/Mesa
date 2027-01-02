@@ -64,6 +64,16 @@ final class TableAvailabilityTests: XCTestCase {
         XCTAssertEqual(TableAvailabilityService.error(forStatusCode: 401), .failed)
     }
 
+    func testMissingListFailsOnlyThisSearch() throws {
+        let url = try XCTUnwrap(URL(string: "https://example.com/lists/L/availability"))
+        let notFound = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil))
+        let missing = Data(#"{"error":"List not found"}"#.utf8)
+        XCTAssertEqual(TableAvailabilityService.listError(for: notFound, data: missing), .failed)
+        XCTAssertEqual(TableAvailabilityService.listError(for: notFound, data: Data()), .unavailable)
+        let unsupported = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 501, httpVersion: nil, headerFields: nil))
+        XCTAssertEqual(TableAvailabilityService.listError(for: unsupported, data: Data()), .unavailable)
+    }
+
     func testRetryAfterHeaderSecondsAndHTTPDate() {
         let url = URL(string: "https://x.test/lists/l/availability")!
         let seconds = HTTPURLResponse(url: url, statusCode: 429, httpVersion: "HTTP/1.1",

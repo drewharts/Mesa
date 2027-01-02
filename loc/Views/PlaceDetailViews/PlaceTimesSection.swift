@@ -2,34 +2,45 @@
 //  PlaceTimesSection.swift
 //  loc
 //
-//  DUMB view: reservation times for a place with a Resy or OpenTable entry. A party-size menu and a day menu
-//  sit above a row of time chips; changing either re-fetches in place. Tapping a time hands off to the
-//  provider's booking page. Loading is shimmer chips only (no text); a failure is one quiet line with Retry.
+//  DUMB view: prominent "Tables" section for a place with a Resy or OpenTable entry.
+//  Header row pairs the "Tables" title with party-size and day menus; below sits a scrollable row
+//  of bookable time chips (showing seating type when provided). Tapping any time opens the provider's
+//  booking page. Loading is shimmer chips only; a failure is one quiet line with Retry.
 //
 
 import SwiftUI
 
 struct PlaceTimesSection: View {
     @ObservedObject var viewModel: PlaceTimesViewModel
+    /// Set to false when embedded inside a sheet whose own header already titles the section.
+    var showsTitle: Bool = true
 
-    private let chipHeight: CGFloat = 36
+    private let compactChipHeight: CGFloat = 38
+    private let detailedChipHeight: CGFloat = 48
 
     var body: some View {
         if viewModel.isVisible {
             VStack(alignment: .leading, spacing: 10) {
-                controls
+                headerRow
                 content
             }
-            .padding(.bottom, 14)
+            .padding(.bottom, 16)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("place.times")
         }
     }
 
-    // MARK: - Controls
+    // MARK: - Header & Controls
 
-    private var controls: some View {
+    private var headerRow: some View {
         HStack(spacing: 8) {
+            if showsTitle {
+                Text("Tables")
+                    .font(.headline.weight(.bold))
+                    .foregroundColor(.primary)
+                Spacer(minLength: 4)
+            }
+
             Menu {
                 Picker("Party size", selection: Binding(get: { viewModel.selection.partySize },
                                                         set: { viewModel.setPartySize($0) })) {
@@ -53,25 +64,30 @@ struct PlaceTimesSection: View {
                 menuLabel(icon: "calendar", text: viewModel.selectedDayLabel)
             }
             .accessibilityIdentifier("place.times.date")
+
+            if !showsTitle {
+                Spacer(minLength: 0)
+            }
         }
     }
 
     /// A compact pill showing a menu's current choice.
     private func menuLabel(icon: String, text: String) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
             Text(text)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(1)
             Image(systemName: "chevron.down")
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 9, weight: .bold))
                 .foregroundColor(.secondary)
         }
         .foregroundColor(.primary)
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(.systemGray6)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(.systemGray4), lineWidth: 0.5))
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(RoundedRectangle(cornerRadius: 9).fill(Color(.systemGray6)))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(.systemGray4), lineWidth: 0.5))
     }
 
     // MARK: - Content
@@ -112,9 +128,9 @@ struct PlaceTimesSection: View {
     private var loadingChips: some View {
         HStack(spacing: 8) {
             ForEach(0..<4, id: \.self) { _ in
-                Capsule()
+                RoundedRectangle(cornerRadius: 12)
                     .fill(SkeletonStyle.base)
-                    .frame(width: 78, height: chipHeight)
+                    .frame(width: 84, height: detailedChipHeight)
             }
         }
         .shimmering()
@@ -122,9 +138,11 @@ struct PlaceTimesSection: View {
         .accessibilityIdentifier("place.times.loading")
     }
 
-    /// The provider's logo followed by its time chips.
+    /// The provider's logo followed by its scrollable time chips (with seating type when available).
     private func providerRow(_ providerTimes: PlaceProviderTimes) -> some View {
-        HStack(spacing: 8) {
+        let hasSeatingTypes = providerTimes.slots.contains { !$0.normalizedType.isEmpty }
+        let height = hasSeatingTypes ? detailedChipHeight : compactChipHeight
+        return HStack(spacing: 8) {
             if let asset = providerTimes.logoAssetName {
                 Image(asset)
                     .resizable()
@@ -137,12 +155,20 @@ struct PlaceTimesSection: View {
                 HStack(spacing: 8) {
                     ForEach(providerTimes.slots) { slot in
                         Button { viewModel.openBooking(providerTimes) } label: {
-                            Text(slot.minutes.map(PlaceTimesSelection.timeLabel) ?? slot.time)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundColor(Color.mesaAccent)
-                                .padding(.horizontal, 14)
-                                .frame(height: chipHeight)
-                                .background(Capsule().fill(Color.mesaAccent.opacity(0.12)))
+                            VStack(spacing: 2) {
+                                Text(slot.minutes.map(PlaceTimesSelection.timeLabel) ?? slot.time)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundColor(Color.mesaAccent)
+                                if !slot.normalizedType.isEmpty {
+                                    Text(slot.normalizedType)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundColor(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .padding(.horizontal, 12)
+                            .frame(minWidth: 74, minHeight: height, maxHeight: height)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Color.mesaAccent.opacity(0.11)))
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint("Opens \(providerTimes.displayName)")

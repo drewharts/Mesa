@@ -37,12 +37,13 @@ struct FindTableStatusBar: View {
                 Button("Show all", action: onExit)
                     .font(.footnote.weight(.semibold))
             }
-            if let progress, !isShimmering {
+            if let progress {
                 ProgressView(value: progress)
                     .progressViewStyle(.linear)
                     .tint(Color.mesaAccent)
                     .scaleEffect(x: 1, y: 0.6, anchor: .center)
                     .animation(.easeInOut(duration: 0.25), value: progress)
+                    .accessibilityIdentifier("list.findTable.progress")
             }
         }
         .padding(.horizontal, 16)

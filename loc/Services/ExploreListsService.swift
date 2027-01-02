@@ -233,22 +233,31 @@ final class ExploreListsService {
 
     // MARK: - Reservations
 
-    /// Returns whether at least one place in the list has a Resy venue; nil when the lookup fails.
-    func listHasReservablePlaces(listId: String) async -> Bool? {
+    private struct ResyListPlaceRow: Decodable {
+        let place_id: String
+    }
+
+    /// Returns lowercased place IDs in the list that have a Resy venue; nil when the lookup fails.
+    func resyPlaceIds(inList listId: String) async -> Set<String>? {
         do {
-            let rows: [ListItemRow] = try await supabase.client
+            let rows: [ResyListPlaceRow] = try await supabase.client
                 .from("place_list_items")
-                .select("list_id, places!inner(resy_venue_id)")
+                .select("place_id, places!inner(resy_venue_id)")
                 .in("list_id", values: Self.idVariants([listId]))
                 .filter("places.resy_venue_id", operator: "not.is", value: "null")
-                .limit(1)
                 .execute()
                 .value
-            return !rows.isEmpty
+            return Set(rows.map { $0.place_id.lowercased() })
         } catch {
-            print("⚠️ [ExploreListsService] Resy lookup failed for \(listId): \(error)")
+            print("⚠️ [ExploreListsService] Resy place lookup failed for \(listId): \(error)")
             return nil
         }
+    }
+
+    /// Returns whether at least one place in the list has a Resy venue; nil when the lookup fails.
+    func listHasReservablePlaces(listId: String) async -> Bool? {
+        guard let ids = await resyPlaceIds(inList: listId) else { return nil }
+        return !ids.isEmpty
     }
 
     // MARK: - Owners

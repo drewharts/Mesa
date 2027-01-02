@@ -86,7 +86,7 @@ struct GoogleMapsImportView: View {
                     .fontWeight(.medium)
                     .foregroundColor(.secondary)
 
-                TextField("https://maps.app.goo.gl/...", text: $viewModel.url)
+                TextField("List URL", text: $viewModel.url, prompt: Text(verbatim: "https://maps.app.goo.gl/...").foregroundColor(Color(.secondaryLabel)))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .padding(14)

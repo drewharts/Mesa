@@ -27,6 +27,9 @@ final class MesaSignedInFlowTests: XCTestCase {
         app = XCUIApplication()
         app.launchEnvironment["UITEST_EMAIL"] = email
         app.launchEnvironment["UITEST_PASSWORD"] = password
+        if name.contains("testFindTableResultsFlow") {
+            app.launchEnvironment["UITEST_TABLE_AVAILABILITY"] = "1"
+        }
         app.launch()
         waitForMainUI()
     }
@@ -43,7 +46,18 @@ final class MesaSignedInFlowTests: XCTestCase {
         tap(A11yID.Tab.explore)
         let content = anyMatching(ids: [A11yID.Explore.city, A11yID.Explore.list, A11yID.Explore.featured])
         XCTAssertTrue(content.waitForExistence(timeout: timeout), "No explore.city/list/featured content appeared")
+        let shortcuts = app.buttons.matching(identifier: "explore.shortcut")
+        XCTAssertTrue(shortcuts.firstMatch.waitForExistence(timeout: timeout), "explore.shortcut cards missing")
+        for _ in 0..<3 {
+            let fresh = shortcuts.matching(NSPredicate(format: "label CONTAINS %@", "Fresh finds")).firstMatch
+            let profile = app.descendants(matching: .any).matching(identifier: A11yID.Tab.profile).firstMatch
+            if fresh.exists && fresh.isHittable && fresh.frame.maxY <= profile.frame.minY { break }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            start.press(forDuration: 0.1, thenDragTo: end)
+        }
         attachScreenshot("explore-loaded")
+        XCTAssertEqual(shortcuts.count, 2, "Expected Tonight and Fresh finds cards")
     }
 
     /// Opens "CI Test List" from the profile lists section and sees its places.
@@ -62,6 +76,193 @@ final class MesaSignedInFlowTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: timeout), "Find a table sheet did not appear")
         attachScreenshot("find-table-sheet")
         app.swipeDown(velocity: .fast)
+    }
+
+    /// Records the whole Find a table flow on a public list, with deterministic availability in Debug builds.
+    func testFindTableResultsFlow() throws {
+        tap(A11yID.Tab.explore)
+        let card = element("explore.featured")
+        XCTAssertTrue(card.waitForExistence(timeout: timeout), "Featured list missing in Explore")
+        card.tap()
+        let find = element(A11yID.List.findTable)
+        XCTAssertTrue(find.waitForExistence(timeout: timeout), "list.findTable button missing")
+        attachSystemScreenshot("fastfirst-01-list")
+        find.tap()
+        let search = element(A11yID.List.findTableSearch)
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "Find a table sheet did not appear")
+        let tomorrow = app.buttons["Tomorrow"].firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "Tomorrow preset missing")
+        tomorrow.tap()
+        attachSystemScreenshot("fastfirst-02-search-tomorrow")
+
+        let started = Date()
+        search.tap()
+        let slots = app.buttons.matching(identifier: "list.tile.tableTime").firstMatch
+        let checking = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Checking tables")).firstMatch
+        if checking.exists { attachSystemScreenshot("fastfirst-03-loading") }
+        XCTAssertTrue(slots.waitForExistence(timeout: 15), "First table results did not appear")
+        let elapsed = Date().timeIntervalSince(started)
+        let progress = element("list.findTable.progress")
+        XCTAssertTrue(checking.exists, "Search finished before a partial result could be shown")
+        XCTAssertTrue(progress.exists, "Progress missing while first results are showing")
+        attachSystemScreenshot(String(format: "fastfirst-04-first-results-%.1f-seconds", elapsed))
+
+        XCTAssertTrue(checking.waitForNonExistence(timeout: 35), "Find a table search did not finish")
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Checked ")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "Completed search summary missing")
+        XCTAssertTrue(slots.exists)
+        XCTAssertFalse(progress.exists, "Progress still shown after completion")
+        attachSystemScreenshot(String(format: "fastfirst-05-complete-%.1f-seconds", Date().timeIntervalSince(started)))
+
+        let showAll = app.buttons["Show all"].firstMatch
+        XCTAssertTrue(showAll.waitForExistence(timeout: 5), "Show all missing")
+        showAll.tap()
+        XCTAssertTrue(showAll.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "Find a table missing after returning to the full list")
+        attachSystemScreenshot("fastfirst-06-show-all")
+    }
+
+    /// A start-to-finish record of looking up tables from a list and from a place page.
+    func testPlaceTablesAndQuickLookup() throws {
+        try openCITestList()
+        let quickPill = element("list.tile.tables")
+        XCTAssertTrue(quickPill.waitForExistence(timeout: timeout), "list.tile.tables quick-action pill missing on Resy tile")
+        attachSystemScreenshot("tables-after-01-list")
+
+        quickPill.tap()
+        let quickSheet = element("quickTables.sheet")
+        XCTAssertTrue(quickSheet.waitForExistence(timeout: timeout), "Quick tables sheet did not appear")
+        let sheetTimes = element("place.times")
+        XCTAssertTrue(sheetTimes.waitForExistence(timeout: timeout), "place.times did not appear in quick tables sheet")
+        _ = element("place.times.loading").waitForNonExistence(timeout: timeout)
+        attachSystemScreenshot("tables-after-03-quick-tables-sheet")
+
+        chooseAvailableDay(menuScreenshot: "tables-after-04-quick-date-menu")
+        attachSystemScreenshot("tables-after-05-quick-tables-available")
+
+        let openPlace = element("quickTables.openPlace")
+        XCTAssertTrue(openPlace.waitForExistence(timeout: 10), "quickTables.openPlace button missing")
+        openPlace.tap()
+
+        let title = element("place.detail.title")
+        XCTAssertTrue(title.waitForExistence(timeout: timeout), "place detail sheet did not appear")
+        sleep(2)
+        attachSystemScreenshot("tables-after-06-open-place")
+
+        expandPlaceDetail()
+        attachSystemScreenshot("tables-after-07-expanded-place")
+
+        let detailTimes = element("place.times")
+        XCTAssertTrue(detailTimes.waitForExistence(timeout: timeout), "place.times section missing on place detail")
+        scrollToTables(detailTimes)
+        _ = element("place.times.loading").waitForNonExistence(timeout: timeout)
+        attachSystemScreenshot("tables-after-08-place-tables-today")
+
+        let party = element("place.times.party")
+        XCTAssertTrue(party.exists, "Party size menu missing")
+        party.tap()
+        let two = app.buttons["2 people"].firstMatch
+        XCTAssertTrue(two.waitForExistence(timeout: 10), "Party size options did not appear")
+        attachSystemScreenshot("tables-after-09-place-party-menu")
+        two.tap()
+
+        chooseAvailableDay(menuScreenshot: "tables-after-10-place-date-menu")
+        scrollToTables(detailTimes)
+        attachSystemScreenshot("tables-after-11-place-seating-chips")
+
+        let slot = app.buttons.matching(identifier: "place.times.slot").firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: timeout), "No available time chip on place page")
+        if !slot.isHittable { scrollToTables(detailTimes) }
+        slot.tap()
+
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        let resy = XCUIApplication(bundleIdentifier: "com.resy.ResyApp")
+        // Mesa can still report foreground while Safari is launching; look for the destination app directly.
+        let destination = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            safari.state == .runningForeground || resy.state == .runningForeground
+        }, object: nil)
+        let result = XCTWaiter.wait(for: [destination], timeout: 30)
+        if safari.state == .runningForeground {
+            _ = safari.webViews.firstMatch.waitForExistence(timeout: 10)
+        }
+        attachSystemScreenshot("tables-after-12-tap-time-opens-resy")
+        XCTAssertEqual(result, .completed, "Tapping a time did not open Safari or Resy for the booking page")
+    }
+
+    private func element(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func waitUntilHittable(_ target: XCUIElement, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if target.exists && target.isHittable { return true }
+            sleep(1)
+        }
+        return target.exists && target.isHittable
+    }
+
+    /// Opens the day menu and picks a future day; OKONOMI has Resy times from Jan 5, 2027.
+    private func chooseAvailableDay(menuScreenshot: String) {
+        let days = element("place.times.date")
+        XCTAssertTrue(days.waitForExistence(timeout: 10), "Day menu missing")
+        days.tap()
+        sleep(1)
+        attachSystemScreenshot(menuScreenshot)
+
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar.current
+        formatter.locale = Locale.current
+        formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
+
+        // Use Wednesday a week out when possible; both Jan 6 and Jan 13 fall on Wednesday.
+        var chosen: XCUIElement?
+        for offset in 6...13 {
+            guard let date = Calendar.current.date(byAdding: .day, value: offset, to: Date()) else { continue }
+            let label = formatter.string(from: date)
+            let option = app.buttons[label].firstMatch
+            if option.exists {
+                chosen = option
+                if Calendar.current.component(.weekday, from: date) == 4 { break }
+            }
+        }
+        XCTAssertNotNil(chosen, "No future day found in the day menu")
+        chosen?.tap()
+        sleep(2)
+        _ = element("place.times.loading").waitForNonExistence(timeout: timeout)
+    }
+
+    private func expandPlaceDetail() {
+        let header = element("place.detail.header")
+        let handle = header.exists ? header : element("place.detail.title")
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.10))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        sleep(1)
+    }
+
+    private func scrollToTables(_ target: XCUIElement) {
+        for _ in 0..<5 {
+            if target.exists && target.isHittable && target.frame.minY > 100 && target.frame.maxY < app.frame.height - 60 { return }
+            let header = element("place.detail.header")
+            if header.exists && header.frame.minY > app.frame.height * 0.25 {
+                expandPlaceDetail()
+                continue
+            }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.80))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.48))
+            start.press(forDuration: 0.05, thenDragTo: end)
+            sleep(1)
+        }
+    }
+
+    /// Includes Safari or another app when a time chip hands off to Resy.
+    private func attachSystemScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     /// Profile page shows the test user's name.
@@ -89,6 +290,15 @@ final class MesaSignedInFlowTests: XCTestCase {
         }
         XCTAssertTrue(url.exists, "import.googleMaps.url field missing")
         attachScreenshot("import-sheet")
+        let submit = app.buttons["import.googleMaps.submit"]
+        XCTAssertTrue(submit.exists, "import.googleMaps.submit missing")
+        XCTAssertFalse(submit.isEnabled, "Empty import field should not enable extraction")
+        let sample = "https://maps.app.goo.gl/example"
+        url.tap()
+        url.typeText(sample)
+        XCTAssertEqual(url.value as? String, sample)
+        XCTAssertTrue(submit.isEnabled, "Entered URL should enable extraction")
+        attachScreenshot("import-sheet-entered")
         let cancel = app.descendants(matching: .any).matching(identifier: A11yID.Import.cancel).firstMatch
         if cancel.exists { cancel.tap() }
     }
@@ -151,7 +361,7 @@ final class MesaSignedInFlowTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 10), "'\(listName)' not found in Profile lists")
         target.tap()
         let place = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "OKONOMI")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Okonomi")).firstMatch
         XCTAssertTrue(place.waitForExistence(timeout: timeout), "List detail with OKONOMI Brooklyn did not appear")
     }
 

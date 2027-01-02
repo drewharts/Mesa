@@ -23,6 +23,9 @@ COMMON=(
   -project loc.xcodeproj -scheme locUISmoke -configuration Debug
   -destination "platform=iOS Simulator,id=$SIM"
   -clonedSourcePackagesDirPath .spm
+)
+if [ -n "${MESA_DERIVED_DATA:-}" ]; then COMMON+=(-derivedDataPath "$MESA_DERIVED_DATA"); fi
+COMMON+=(
   -skipPackagePluginValidation -skipMacroValidation
   -parallel-testing-enabled NO
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGNING_REQUIRED=NO
@@ -31,11 +34,16 @@ COMMON=(
 echo "=== booted devices before build ==="
 xcrun simctl list devices | grep -i booted || true
 
-echo "=== build-for-testing ==="
-set +e
-xcodebuild build-for-testing "${COMMON[@]}" > "$BUILD_LOG" 2>&1
-BUILD_STATUS=$?
-set -e
+BUILD_STATUS=0
+if [ "${MESA_TEST_WITHOUT_BUILDING:-0}" = "1" ]; then
+  echo "=== build-for-testing skipped (MESA_TEST_WITHOUT_BUILDING=1, reusing earlier build) ==="
+else
+  echo "=== build-for-testing ==="
+  set +e
+  xcodebuild build-for-testing "${COMMON[@]}" > "$BUILD_LOG" 2>&1
+  BUILD_STATUS=$?
+  set -e
+fi
 if [ "$BUILD_STATUS" -ne 0 ]; then
   echo "=== build failed, log tail ==="
   tail -n 40 "$BUILD_LOG"

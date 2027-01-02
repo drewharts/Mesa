@@ -16,7 +16,8 @@ final class PlaceTimesViewModelTests: XCTestCase {
 
     private func makeViewModel(_ fetcher: FakePlaceTimesFetcher, now: Date? = nil) -> PlaceTimesViewModel {
         let clock = now ?? evening
-        return PlaceTimesViewModel(store: PlaceTimesStore(service: fetcher, now: { clock }), now: { clock }, calendar: calendar)
+        return PlaceTimesViewModel(store: PlaceTimesStore(service: fetcher, now: { clock }), now: { clock }, calendar: calendar,
+                                   venueTimeZone: { _ in PlaceTimesFixtures.calendar.timeZone })
     }
 
     func testPlaceWithoutResyOrOpenTableFetchesNothingAndStaysHidden() async {

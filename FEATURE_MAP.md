@@ -311,9 +311,9 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **How to reach it:** Tab bar -> Map -> "Search Mesa" pill.
 - **Main views/files:** loc/Views/Search/ (SearchPageViewWrapper, SearchPageView, SearchHeaderView, SearchContentView, SearchResultsView, AISuggestionsSection), loc/Views/Map/MapSearchBar.swift
 - **ViewModels/services:** loc/ViewModels/Search/SearchViewModel.swift (150 ms debounce places/users/keywords, 500 ms AI), SearchCoordinatorViewModel.swift, SearchPageViewModel.swift, AISuggestionsViewModel.swift; loc/Services/PlaceSearchService.swift, RecentSearchesService.swift, KeywordMappingService, ProfilePhotoCache; UserService.searchUsers
-- **Accessibility identifiers:** `search.field` (loc/Views/Search/SearchHeaderView.swift:68); `search.cancel` (loc/Views/Search/SearchHeaderView.swift:93)
+- **Accessibility identifiers:** `search.field` (loc/Views/Search/SearchHeaderView.swift:68); `search.cancel` (loc/Views/Search/SearchHeaderView.swift:93); `search.nearby.toggle` (loc/Views/Search/SearchResultsView.swift:143); `search.nearby.place` (loc/Views/Search/SearchResultsView.swift:196)
 - **Backend / Supabase:** `GET /search/suggestions` (provider local_first), `GET /search/place-details`, `POST /search/ai-suggestions` (all Mesa-backend routes/search.py); Supabase RPC search_places_by_types (keyword results), search_cities; user search via UserService.
-- **Known caveats:** Sheet is `.large` detent with interactiveDismissDisabled; leave via Cancel (search.cancel). On dismiss MainView handles pending place detail, keyword popup, region focus, and coordinate pin drop. Mode resets to Places on open. No voice search for the search bar (speech is only for voice reviews).
+- **Known caveats:** Sheet is `.large` detent with interactiveDismissDisabled; leave via Cancel (search.cancel). On dismiss MainView handles pending place detail, keyword popup, region focus, and coordinate pin drop. Mode resets to Places on open. Expanding the nearby category results dismisses the keyboard so those places are visible; tapping the search field brings the keyboard back. Regression test: `locUITests/testSearchKeywordSuggestions`. No voice search for the search bar (speech is only for voice reviews).
 
 ### Recent searches
 - **Purpose:** Shows recently selected places/users when the search field is empty.
@@ -414,7 +414,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **How to reach it:** Tab bar -> Explore
 - **Main views/files:** loc/Views/Explore/ExploreTabView.swift, ExploreShortcutCard.swift, ExploreSkeletonRow.swift, ExplorePeopleSection.swift, ExploreSuggestedPersonCard.swift, ExploreShortcutSheetView.swift
 - **ViewModels/services:** loc/ViewModels/Explore/ExploreTabViewModel.swift, ExploreNavigationViewModel.swift, ExplorePeopleViewModel.swift, ExploreListRanker.swift; loc/Services/ExploreListsService.swift, ExploreDiskCache.swift (stale-while-revalidate, ExploreCacheVersion.coverCacheVersion), CoverPhotoStore.swift, ListCoverImageResolver.swift
-- **Accessibility identifiers:** `explore.shortcut` (loc/Views/Explore/ExploreShortcutCard.swift:45) `explore.featured` (loc/Views/Explore/ExploreFeaturedCard.swift:55) `explore.list` (loc/Views/Explore/ExploreListCard.swift:27) `explore.city` (loc/Views/Explore/ExploreCityCard.swift:33); `explore.retry` (loc/Views/Explore/ExploreTabView.swift:194)
+- **Accessibility identifiers:** `explore.shortcut` (loc/Views/Explore/ExploreShortcutCard.swift:46) `explore.featured` (loc/Views/Explore/ExploreFeaturedCard.swift:55) `explore.list` (loc/Views/Explore/ExploreListCard.swift:27) `explore.city` (loc/Views/Explore/ExploreCityCard.swift:33); `explore.retry` (loc/Views/Explore/ExploreTabView.swift:194)
 - **Backend / Supabase:** tables place_lists, place_list_items, users (ExploreListsService); no Mesa-backend route. People section uses RecommendedUsers/user services (not traced).
 - **Known caveats:** Own NavigationStack (ExploreDestination values: list, place, city, profile, tonight); map shows pins while a list is pushed; the sheet rests at medium while a list, Tonight or a place page is on top (ExploreNavigationViewModel.needsLoweredSheet) and at the root detent (about 60% of the screen) at the Explore root. "Popular" is client-ranked (no counts from backend). Needs a signed-in user to load. Shortcut cards share one ID (distinguish by label). Shortcuts open sheets: Tonight, Fresh finds.
 
@@ -669,7 +669,7 @@ Worked example: *"the map didn't reset after leaving a trip"* -> Trips list / Tr
 - **ViewModels/services:** loc/ViewModels/ProfileListsViewModel.swift; loc/Services/PlaceListService.swift
 - **Accessibility identifiers:** `profile.lists.add` (loc/Views/SharedComponents/ListActionsMenu.swift:43); `lists.menu.newList` (loc/Views/SharedComponents/ListActionsMenu.swift:22); `lists.menu.newTrip` (loc/Views/SharedComponents/ListActionsMenu.swift:26); `import.googleMaps` (loc/Views/SharedComponents/ListActionsMenu.swift:30)
 - **Backend / Supabase:** RPCs `get_paginated_user_place_lists_by_proximity`, `search_user_place_lists`, `get_all_user_list_metadata`, `get_paginated_place_list_places`
-- **Known caveats:** The menu IDs live in the shared ListActionsMenu, so they appear in both ProfileViewListsView and FullScreenListsView (two instances in the hierarchy when the full-screen cover is open). New List opens a sheet, New Trip opens CreateTripView as a fullScreenCover, and Import opens GoogleMapsImportView as a sheet. Tapping a list closes the profile and shows the list on the map.
+- **Known caveats:** The menu IDs live in the shared ListActionsMenu, so they appear in both ProfileViewListsView and FullScreenListsView (two instances in the hierarchy when the full-screen cover is open). New List opens a sheet, New Trip opens CreateTripView as a fullScreenCover, and Import opens GoogleMapsImportView as a sheet. Tapping a list closes the profile and shows the list on the map. The All/Shared filter is local to FullScreenListsView and starts at All each time it opens; Profile always shows its lists without that filter. Opening a list also clears the search text. Regression test: locUITests/testProfileListsAfterSharedFilter.
 
 ### Followers / following lists
 - **Purpose:** View followers and following for the user or another user, with follow toggles.
@@ -839,7 +839,7 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `explore.featured.findTable` | `loc/Views/Explore/ExploreFeaturedCard.swift:102` | Featured card Find a table button | find-table |
 | `explore.list` | `loc/Views/Explore/ExploreListCard.swift:27` | Public list card button (Popular near you and city grid) | explore-popular-lists |
 | `explore.retry` | `loc/Views/Explore/ExploreTabView.swift:194` | Try again button after Explore load failure | explore-cities |
-| `explore.shortcut` | `loc/Views/Explore/ExploreShortcutCard.swift:45` | Tonight / Fresh finds shortcut card (shared by both, same ID) | explore-shortcuts |
+| `explore.shortcut` | `loc/Views/Explore/ExploreShortcutCard.swift:46` | Tonight / Fresh finds shortcut card (shared by both, same ID) | explore-shortcuts |
 | `feedback.send` | `loc/Views/MyProfileViews/FeedbackSheet.swift:95` | Send button | feedback |
 | `feedback.text` | `loc/Views/MyProfileViews/FeedbackSheet.swift:71` | Feedback text editor | feedback |
 | `import.cancel` | `loc/Views/MyProfileViews/GoogleMapsImportView.swift:65` | Cancel/Skip toolbar button of Google Maps import sheet | google-maps-import |
@@ -912,6 +912,8 @@ Every identifier added in the accessibility pass (ID -> file:line -> element). L
 | `profile.lists.add` | `loc/Views/SharedComponents/ListActionsMenu.swift:43` | "+" Menu next to lists search bar | profile-lists-menu |
 | `search.cancel` | `loc/Views/Search/SearchHeaderView.swift:93` | Search Cancel button | search |
 | `search.field` | `loc/Views/Search/SearchHeaderView.swift:68` | Search text field | search |
+| `search.nearby.place` | `loc/Views/Search/SearchResultsView.swift:196` | Expanded nearby search result | search |
+| `search.nearby.toggle` | `loc/Views/Search/SearchResultsView.swift:143` | Expand or collapse nearby search results | search |
 | `settings.deleteAccount` | `loc/Views/MyProfileViews/AccountMenuView.swift:95` | Delete Account menu item | delete-account |
 | `settings.editProfile` | `loc/Views/MyProfileViews/AccountMenuView.swift:65` | Edit Profile menu item | account-menu |
 | `settings.feedback` | `loc/Views/MyProfileViews/AccountMenuView.swift:75` | Send Feedback menu item | account-menu |

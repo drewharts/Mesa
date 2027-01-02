@@ -30,6 +30,16 @@ protocol TableAvailabilityFetching {
 struct TableAvailabilityService: TableAvailabilityFetching {
     static let shared = TableAvailabilityService()
 
+    /// Deterministic availability for the Find a table UI test. Always the real service in Release builds.
+    static var findTableDefault: TableAvailabilityFetching {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["UITEST_TABLE_AVAILABILITY"] == "1" {
+            return UITestTableAvailabilityService()
+        }
+        #endif
+        return shared
+    }
+
     /// Availability checks fan out to the reservation provider, so allow more time than a normal call.
     private static let requestTimeout: TimeInterval = 45
     /// Status codes meaning "this backend does not offer the feature".
@@ -74,6 +84,16 @@ struct TableAvailabilityService: TableAvailabilityFetching {
         httpDateFormatter.string(from: date)
     }
 
+    /// A missing or inaccessible list is a failure of this search, not evidence that the whole feature is unavailable.
+    static func listError(for response: HTTPURLResponse, data: Data) -> TableAvailabilityError? {
+        if response.statusCode == 404,
+           let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           body["error"] as? String == "List not found" {
+            return .failed
+        }
+        return error(for: response)
+    }
+
     private static func error(forCode code: Int, retryAfter: TimeInterval?) -> TableAvailabilityError? {
         if (200...299).contains(code) { return nil }
         if unavailableStatusCodes.contains(code) { return .unavailable }
@@ -110,7 +130,7 @@ struct TableAvailabilityService: TableAvailabilityFetching {
             throw TableAvailabilityError.transient
         }
         guard let http = response as? HTTPURLResponse else { throw TableAvailabilityError.transient }
-        if let failure = Self.error(for: http) {
+        if let failure = Self.listError(for: http, data: data) {
             if failure == .unavailable { TableAvailabilityGate.markUnavailable() }
             throw failure
         }
@@ -141,3 +161,26 @@ enum TableAvailabilityGate {
         unavailable = true
     }
 }
+
+#if DEBUG
+/// First batch arrives quickly; later batches wait so the UI test can capture the partial results.
+private actor UITestTableAvailabilityService: TableAvailabilityFetching {
+    private var calls = 0
+
+    func search(listId: String, request: TableAvailabilityRequest) async throws -> TableAvailabilityResponse {
+        calls += 1
+        let index = calls
+        try await Task.sleep(nanoseconds: index == 1 ? 3_000_000_000 : 22_000_000_000)
+        let ids = request.placeIds ?? []
+        let places = ids.enumerated().map { offset, id in
+            let available = offset == 0 || offset % 3 == 1
+            return PlaceTableAvailability(
+                placeId: id, provider: "resy",
+                slots: available ? [TableSlot(time: "19:00"), TableSlot(time: "20:00")] : [],
+                status: available ? .available : .noTables
+            )
+        }
+        return TableAvailabilityResponse(checked: ids.count, places: places)
+    }
+}
+#endif

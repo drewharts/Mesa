@@ -38,4 +38,331 @@ final class locUITests: XCTestCase {
             }
         }
     }
+    // MARK: - Search keyword flow
+
+    /// Opens search, types "bar" and then "tea", and records the keyword suggestion rows.
+    func testSearchKeywordSuggestions() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["TEST_ACCOUNT_EMAIL"], !email.isEmpty,
+              let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
+        }
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_EMAIL"] = email
+        app.launchEnvironment["UITEST_PASSWORD"] = password
+        app.launch()
+        defer { app.terminate() }
+
+        let mapSearch = app.descendants(matching: .any).matching(identifier: A11yID.Search.mapBar).firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if mapSearch.exists && mapSearch.isHittable { break }
+            let ids = ["onboarding.suggested.done", "onboarding.contacts.decline", "import.photos.tooltip.dismiss", "import.cancel"]
+            for id in ids {
+                let button = app.descendants(matching: .any).matching(identifier: id).firstMatch
+                if button.exists && button.isHittable { button.tap() }
+            }
+            for label in ["Not Now", "Skip", "Later", "Done", "Maybe Later"] {
+                let button = app.buttons[label]
+                if button.exists && button.isHittable { button.tap() }
+            }
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let allow = springboard.buttons["Allow While Using App"]
+            if allow.exists { allow.tap() }
+            sleep(2)
+        }
+        guard mapSearch.exists && mapSearch.isHittable else {
+            attachSearchScreenshot(app, "search-failure-map")
+            XCTFail("Map search bar did not appear")
+            return
+        }
+        attachSearchScreenshot(app, "search-01-map")
+
+        for (index, query) in ["bar", "tea"].enumerated() {
+            let step = index == 0 ? 2 : 6
+            mapSearch.tap()
+            let field = app.textFields[A11yID.Search.field]
+            guard field.waitForExistence(timeout: 15) else {
+                attachSearchScreenshot(app, "search-failure-open-" + query)
+                XCTFail("Search field did not appear")
+                return
+            }
+            attachSearchScreenshot(app, String(format: "search-%02d-", step) + query + "-open")
+            field.tap()
+            field.typeText(query)
+
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", [
+                "Barbecue nearby", "Bar nearby", "Steak nearby", "Tea nearby"
+            ])).firstMatch
+            guard row.waitForExistence(timeout: 30) else {
+                attachSearchScreenshot(app, "search-failure-results-" + query)
+                XCTFail("No keyword suggestion appeared for " + query)
+                return
+            }
+            Thread.sleep(forTimeInterval: 2)
+            attachSearchScreenshot(app, String(format: "search-%02d-", step + 1) + query + "-typed")
+
+            for _ in 0..<10 {
+                if searchElementVisible(row, app: app) { break }
+                let keyboard = app.keyboards.firstMatch
+                let bottom = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let startY = bottom - 65
+                let endY = max(210, startY - 220)
+                origin.withOffset(CGVector(dx: app.frame.width / 2, dy: startY))
+                    .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: app.frame.width / 2, dy: endY)))
+                Thread.sleep(forTimeInterval: 0.7)
+            }
+            let visible = searchElementVisible(row, app: app)
+            attachSearchScreenshot(app, String(format: "search-%02d-", step + 2) + query + "-suggestion")
+            XCTAssertTrue(visible, "Keyword suggestion for " + query + " is not visible")
+
+            if visible {
+                row.tap()
+                Thread.sleep(forTimeInterval: 0.8)
+            }
+            attachSearchScreenshot(app, String(format: "search-%02d-", step + 3) + query + "-expanded")
+            let label = row.exists ? row.label : ""
+            if query == "tea" && visible {
+                Thread.sleep(forTimeInterval: 1)
+                let nearby = app.buttons.matching(identifier: A11yID.Search.nearbyPlace).firstMatch
+                let nearbyExists = nearby.exists
+                let nearbyVisible = nearbyExists && searchElementVisible(nearby, app: app)
+                print("SEARCH_NEARBY_RESULT exists=" + String(nearbyExists) + " visible=" + String(nearbyVisible)
+                      + " keyboard=" + String(app.keyboards.firstMatch.exists))
+                if env["SEARCH_NEARBY_EXPECT_FIXED"] == "1" {
+                    XCTAssertTrue(nearbyVisible, "Expanding nearby search results should reveal a nearby place")
+                    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Keyboard should close when browsing nearby places")
+                }
+
+                let toggle = app.buttons[A11yID.Search.nearbyToggle]
+                XCTAssertTrue(toggle.exists && toggle.isHittable, "Nearby toggle should remain available")
+                toggle.tap()
+                XCTAssertTrue(nearby.waitForNonExistence(timeout: 5), "Collapsing nearby results should hide them")
+                Thread.sleep(forTimeInterval: 0.8)
+                attachSearchScreenshot(app, "search-10-tea-collapsed")
+
+                field.tap()
+                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "Tapping search should reopen the keyboard")
+                XCTAssertEqual(field.value as? String, query)
+                Thread.sleep(forTimeInterval: 1)
+                attachSearchScreenshot(app, "search-11-tea-refocused")
+            }
+            print("SEARCH_KEYWORD_RESULT query=" + query + " label=" + label)
+            if env["SEARCH_EXPECT_FIXED"] == "1" {
+                XCTAssertEqual(label, query == "bar" ? "Bar nearby" : "Tea nearby")
+            }
+            app.buttons[A11yID.Search.cancel].tap()
+            XCTAssertTrue(mapSearch.waitForExistence(timeout: 10))
+        }
+    }
+
+    /// Returns whether an element is fully visible above the keyboard.
+    private func searchElementVisible(_ element: XCUIElement, app: XCUIApplication) -> Bool {
+        guard element.exists else { return false }
+        let frame = element.frame
+        let keyboard = app.keyboards.firstMatch
+        let bottom = keyboard.exists ? min(app.frame.maxY, keyboard.frame.minY - 40) : app.frame.maxY - 20
+        return !frame.isEmpty && frame.minY > 150 && frame.maxY < bottom && element.isHittable
+    }
+
+    /// Attaches a search flow screenshot that survives passing runs.
+    private func attachSearchScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
+extension locUITests {
+    /// Opens a place without a user location, then delivers a location while the same place stays open.
+    func testTravelTimeWhenLocationArrives() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["TEST_ACCOUNT_EMAIL"], !email.isEmpty,
+              let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
+        }
+        let fixed = env["TRAVEL_EXPECT_FIXED"] == "1"
+        let app = launchTravelTest(email: email, password: password, mode: "delayed")
+        defer { app.terminate() }
+
+        attachTravelScreenshot(app, "travel-01-map")
+        openTravelPlace(app)
+        attachTravelScreenshot(app, "travel-02-place-peek")
+
+        let header = app.descendants(matching: .any).matching(identifier: A11yID.Place.header).firstMatch
+        let title = app.descendants(matching: .any).matching(identifier: A11yID.Place.title).firstMatch
+        let handle = header.exists ? header : (title.exists ? title : app.buttons["Wenwen"].firstMatch)
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        Thread.sleep(forTimeInterval: 1)
+        attachTravelScreenshot(app, "travel-03-no-location")
+        if fixed {
+            XCTAssertFalse(app.staticTexts["Calculating..."].exists, "No location should not leave a stuck calculating label")
+        } else {
+            XCTAssertTrue(app.staticTexts["Calculating..."].exists)
+        }
+
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName("mesa.uitest.location" as CFString),
+            nil,
+            nil,
+            true
+        )
+        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+[+]? min")).firstMatch
+        if fixed {
+            let appeared = time.waitForExistence(timeout: 30)
+            attachTravelScreenshot(app, "travel-04-location-arrived")
+            XCTAssertTrue(appeared, "Travel time should appear when the user's location arrives")
+        } else {
+            Thread.sleep(forTimeInterval: 4)
+            attachTravelScreenshot(app, "travel-04-location-arrived")
+            XCTAssertTrue(app.staticTexts["Calculating..."].exists)
+        }
+
+        app.terminate()
+        let noCoordinates = launchTravelTest(email: email, password: password, mode: "unavailable")
+        defer { noCoordinates.terminate() }
+        openTravelPlace(noCoordinates)
+        attachTravelScreenshot(noCoordinates, "travel-05-no-coordinates")
+        if fixed {
+            XCTAssertFalse(noCoordinates.staticTexts["Calculating..."].exists)
+        } else {
+            XCTAssertTrue(noCoordinates.staticTexts["Calculating..."].exists)
+        }
+    }
+
+    /// Launches the signed-in app with controlled location availability.
+    private func launchTravelTest(email: String, password: String, mode: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_EMAIL"] = email
+        app.launchEnvironment["UITEST_PASSWORD"] = password
+        app.launchEnvironment["UITEST_PRESENT_PLACE_DETAIL"] = "1"
+        app.launchEnvironment["UITEST_LOCATION"] = mode
+        app.launch()
+        let trigger = app.buttons[A11yID.UITest.presentPlaceDetail]
+        XCTAssertTrue(trigger.waitForExistence(timeout: 45), "Place detail trigger did not appear")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow While Using App"]
+        if allow.exists { allow.tap() }
+        return app
+    }
+
+    /// Opens the fixture place through the map-tab place sheet.
+    private func openTravelPlace(_ app: XCUIApplication) {
+        app.buttons[A11yID.UITest.presentPlaceDetail].tap()
+        let title = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ OR label == %@", A11yID.Place.title, "Wenwen")
+        ).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30), "Place detail did not open")
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// Attaches a travel-time flow screenshot that survives passing runs.
+    private func attachTravelScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
+extension locUITests {
+    /// Filters the full-screen list search to Shared, leaves it, and checks that Profile shows all lists again.
+    func testProfileListsAfterSharedFilter() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["TEST_ACCOUNT_EMAIL"], !email.isEmpty,
+              let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
+        }
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_EMAIL"] = email
+        app.launchEnvironment["UITEST_PASSWORD"] = password
+        app.launch()
+        defer { app.terminate() }
+
+        let profile = app.descendants(matching: .any).matching(identifier: A11yID.Tab.profile).firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if profile.exists && profile.isHittable { break }
+            for id in ["onboarding.suggested.done", "onboarding.contacts.decline", "import.photos.tooltip.dismiss", "import.cancel"] {
+                let button = app.descendants(matching: .any).matching(identifier: id).firstMatch
+                if button.exists && button.isHittable { button.tap() }
+            }
+            for label in ["Not Now", "Skip", "Later", "Done", "Maybe Later"] {
+                let button = app.buttons[label]
+                if button.exists && button.isHittable { button.tap() }
+            }
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
+            if allow.exists { allow.tap() }
+            sleep(2)
+        }
+        XCTAssertTrue(profile.exists && profile.isHittable, "Main tab bar did not appear")
+        attachProfileListsScreenshot(app, "profile-lists-01-map")
+        profile.tap()
+
+        let list = app.descendants(matching: .any)
+            .matching(identifier: A11yID.Profile.listRow)
+            .matching(NSPredicate(format: "label CONTAINS %@", "CI Test List")).firstMatch
+        let search = app.staticTexts["Search lists..."].firstMatch
+        guard list.waitForExistence(timeout: 30), search.waitForExistence(timeout: 10) else {
+            attachProfileListsScreenshot(app, "profile-lists-failure-profile")
+            XCTFail("CI Test List or list search missing from Profile")
+            return
+        }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.70))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.45))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+        attachProfileListsScreenshot(app, "profile-lists-02-profile")
+
+        search.tap()
+        let shared = app.buttons["Shared"].firstMatch
+        let all = app.buttons["All"].firstMatch
+        XCTAssertTrue(shared.waitForExistence(timeout: 15), "Shared filter did not appear")
+        XCTAssertTrue(list.waitForExistence(timeout: 15), "CI Test List missing from list search")
+        sleep(1)
+        attachProfileListsScreenshot(app, "profile-lists-03-search")
+
+        shared.tap()
+        let create = app.staticTexts["Create List"].firstMatch
+        let hidden = create.waitForExistence(timeout: 10)
+        sleep(1)
+        attachProfileListsScreenshot(app, "profile-lists-04-shared")
+        XCTAssertTrue(hidden, "Shared filter did not hide the unshared CI Test List")
+
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(shared.waitForNonExistence(timeout: 10), "List search did not close")
+        _ = list.waitForExistence(timeout: 10)
+        sleep(2)
+        attachProfileListsScreenshot(app, "profile-lists-05-returned")
+        XCTAssertTrue(list.exists && list.isHittable, "Profile should show CI Test List after leaving the Shared filter")
+
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        XCTAssertTrue(shared.waitForExistence(timeout: 15))
+        sleep(2)
+        attachProfileListsScreenshot(app, "profile-lists-06-reopened")
+        XCTAssertTrue(list.exists && list.isHittable, "Reopened list search should show all lists")
+
+        shared.tap()
+        XCTAssertTrue(create.waitForExistence(timeout: 10), "Shared filter should hide the unshared CI Test List")
+        all.tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "All filter should show CI Test List")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(shared.waitForNonExistence(timeout: 10))
+    }
+
+    /// Attaches a profile lists screenshot that survives passing runs.
+    private func attachProfileListsScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

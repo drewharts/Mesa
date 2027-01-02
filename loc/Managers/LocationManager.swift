@@ -11,9 +11,32 @@ import Combine
 class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     private let locationManager = CLLocationManager()
     @Published var currentLocation: CLLocation?
+    #if DEBUG
+    private let testLocationMode: String = ProcessInfo.processInfo.environment["UITEST_LOCATION"] ?? ""
+    #endif
 
     override init() {
         super.init()
+        #if DEBUG
+        if testLocationMode == "delayed" {
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(deliverTestLocation),
+                name: Notification.Name("mesa.uitest.location"),
+                object: nil
+            )
+            CFNotificationCenterAddObserver(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                Unmanaged.passUnretained(self).toOpaque(),
+                { _, _, _, _, _ in
+                    NotificationCenter.default.post(name: Notification.Name("mesa.uitest.location"), object: nil)
+                },
+                "mesa.uitest.location" as CFString,
+                nil,
+                .deliverImmediately
+            )
+        }
+        #endif
         locationManager.delegate = self
         locationManager.requestWhenInUseAuthorization() // Request permission during initialization
         locationManager.startUpdatingLocation()
@@ -29,6 +52,9 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // Delegate method called when location updates
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        #if DEBUG
+        if testLocationMode == "delayed" || testLocationMode == "unavailable" { return }
+        #endif
         if let location = locations.last {
             #if DEBUG
             print("[MapCenter] LocationManager.didUpdateLocations: \(location.coordinate)")
@@ -36,6 +62,24 @@ class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             currentLocation = location
         }
     }
+
+    #if DEBUG
+    /// Delivers the location requested by the travel-time UI test.
+    @objc private func deliverTestLocation() {
+        Task { @MainActor in
+            self.currentLocation = CLLocation(latitude: 40.7240, longitude: -73.9570)
+        }
+    }
+
+    deinit {
+        if testLocationMode == "delayed" {
+            CFNotificationCenterRemoveEveryObserver(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                Unmanaged.passUnretained(self).toOpaque()
+            )
+        }
+    }
+    #endif
 
     // New method for handling authorization changes
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

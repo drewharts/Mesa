@@ -53,11 +53,42 @@ struct TableSlot: Decodable, Equatable, Identifiable {
     let time: String
     /// Seating type such as "Dining Room"; nil when the provider gives none.
     let type: String?
+    /// True when the slot falls after midnight into the next calendar day (e.g. 12:00 AM for Saturday service).
+    let nextDay: Bool
 
-    var id: String { time + "|" + (type ?? "") }
+    enum CodingKeys: String, CodingKey {
+        case time
+        case type
+        case nextDay = "next_day"
+    }
 
-    /// Minutes after midnight for sorting and display; nil when `time` is malformed.
+    init(time: String, type: String? = nil, nextDay: Bool = false) {
+        self.time = time
+        self.type = type
+        self.nextDay = nextDay
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        time = try container.decode(String.self, forKey: .time)
+        type = try container.decodeIfPresent(String.self, forKey: .type)
+        nextDay = try container.decodeIfPresent(Bool.self, forKey: .nextDay) ?? false
+    }
+
+    /// Trimmed seating type (empty when absent).
+    var normalizedType: String {
+        (type ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var id: String { "\(nextDay ? "1" : "0")|\(time)|\(normalizedType)" }
+
+    /// Minutes after midnight for display; nil when `time` is malformed.
     var minutes: Int? { TableTimeFormat.minutes(fromClock: time) }
+
+    /// Minutes from the start of the requested service day (next-day slots sort after 23:59).
+    var sortMinutes: Int? {
+        minutes.map { $0 + (nextDay ? 24 * 60 : 0) }
+    }
 }
 
 /// Whether a place could be checked and had tables.
@@ -121,9 +152,13 @@ struct PlaceTableAvailability: Decodable, Equatable, Identifiable {
     /// True when the place is bookable: it reported availability and has at least one slot.
     var hasTables: Bool { status == .available && !slots.isEmpty }
 
-    /// Slots in time order (malformed times last).
+    /// Slots in service-day time order (next-day after-midnight slots after 23:59; malformed times last).
     var sortedSlots: [TableSlot] {
-        slots.sorted { ($0.minutes ?? Int.max) < ($1.minutes ?? Int.max) }
+        slots.sorted {
+            let lhs = $0.sortMinutes ?? Int.max
+            let rhs = $1.sortMinutes ?? Int.max
+            return lhs != rhs ? lhs < rhs : $0.normalizedType < $1.normalizedType
+        }
     }
 
     /// The booking link when it is a usable http(s) URL.

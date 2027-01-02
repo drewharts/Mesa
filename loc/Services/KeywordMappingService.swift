@@ -114,24 +114,40 @@ class KeywordMappingService {
         return keywordMappings[keyword.lowercased()]
     }
 
-    /// Finds matching keywords within a search query
-    /// Returns all matches sorted by keyword length (longest first for more specific matches)
+    /// Finds matching keywords within a search query.
+    /// Complete words (including plurals) rank before partial prefixes; longer keywords rank first within each group.
     func findMatchingKeywords(in query: String) -> [(keyword: String, types: [String])] {
-        let lowercasedQuery = query.lowercased().trimmingCharacters(in: .whitespaces)
+        let words: [String] = query.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map { String($0) }
+        guard !words.isEmpty else { return [] }
+        let normalizedQuery = words.joined(separator: " ")
+        let paddedQuery = " " + normalizedQuery + " "
 
         var matches: [(keyword: String, types: [String])] = []
+        var prefixes: [(keyword: String, types: [String])] = []
 
         for (keyword, types) in keywordMappings {
-            // Check if the query contains this keyword
-            if lowercasedQuery.contains(keyword) || keyword.contains(lowercasedQuery) {
+            let variants: [String] = [keyword, keyword + "s", keyword + "es"]
+            if variants.contains(where: { paddedQuery.contains(" " + $0 + " ") }) {
                 matches.append((keyword: keyword, types: types))
+            } else if keyword.hasPrefix(normalizedQuery) {
+                prefixes.append((keyword: keyword, types: types))
             }
         }
 
-        // Sort by keyword length descending (prefer more specific matches)
-        matches.sort { $0.keyword.count > $1.keyword.count }
+        // Prefer complete matches, then more specific (longer) keywords.
+        matches.sort(by: Self.isMoreSpecific)
+        prefixes.sort(by: Self.isMoreSpecific)
+        return matches + prefixes
+    }
 
-        return matches
+    /// Orders longer keywords first, using alphabetical order to break ties consistently.
+    private static func isMoreSpecific(_ lhs: (keyword: String, types: [String]), _ rhs: (keyword: String, types: [String])) -> Bool {
+        if lhs.keyword.count != rhs.keyword.count {
+            return lhs.keyword.count > rhs.keyword.count
+        }
+        return lhs.keyword < rhs.keyword
     }
 
     /// Returns all unique place types for multiple keywords
