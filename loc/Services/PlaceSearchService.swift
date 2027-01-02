@@ -43,10 +43,19 @@ class PlaceSearchService {
             return
         }
         
+        var deliveryDelay: TimeInterval = 0
+        #if DEBUG
+        // Lets the UI test clear the search before a slow response arrives.
+        if query == "pizza", ProcessInfo.processInfo.environment["UITEST_DELAY_PIZZA_SEARCH"] == "1" {
+            deliveryDelay = 15
+        }
+        #endif
+        let delay = deliveryDelay
+
         mesaBackendService.fetchSuggestions(query: query, provider: "local_first", latitude: latitude, longitude: longitude) { result in
             switch result {
             case .success(let suggestions):
-                DispatchQueue.main.async {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     onResultsUpdated(suggestions)
                 }
             case .failure(let error):

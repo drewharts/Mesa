@@ -114,6 +114,8 @@ class SearchViewModel: ObservableObject {
     private var currentSearchTask: Task<Void, Never>?
     private var currentAISearchTask: Task<Void, Never>?  // Separate task for AI search
     private var cancellables = Set<AnyCancellable>()
+    private var lastDebouncedQuery: String?
+    private var keywordPageTask: Task<Void, Never>?
     private var hasSetupPipeline = false  // ✅ Track if pipeline is setup
 
     // Keyword pagination state
@@ -150,14 +152,15 @@ class SearchViewModel: ObservableObject {
         // Debounced search pipeline (150ms for fast results)
         $searchText
             .debounce(for: .milliseconds(150), scheduler: DispatchQueue.main)
-            .removeDuplicates()
-            .filter { !$0.isEmpty && $0.count >= 2 }
             .sink { [weak self] text in
-                self?.currentSearchTask?.cancel()
-                self?.isSearching = true
+                guard let self, text != self.lastDebouncedQuery else { return }
+                self.lastDebouncedQuery = text
+                guard text.count >= SearchPlan.minimumQueryLength else { return }
+                self.currentSearchTask?.cancel()
+                self.isSearching = true
 
-                self?.currentSearchTask = Task {
-                    await self?.performSearch(query: text)
+                self.currentSearchTask = Task {
+                    await self.performSearch(query: text)
                 }
             }
             .store(in: &cancellables)
@@ -179,11 +182,12 @@ class SearchViewModel: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // Clear results immediately when search text is empty
+        // Clear results immediately when the query is too short to search
         $searchText
-            .filter { $0.isEmpty }
+            .filter { $0.count < SearchPlan.minimumQueryLength }
             .sink { [weak self] _ in
                 self?.clearResults()
+                self?.lastDebouncedQuery = nil
             }
             .store(in: &cancellables)
     }
@@ -192,6 +196,7 @@ class SearchViewModel: ObservableObject {
 
     /// Clear all search results
     private func clearResults() {
+        cancelKeywordPagination()
         currentSearchTask?.cancel()
         currentSearchTask = nil
         currentAISearchTask?.cancel()
@@ -218,6 +223,7 @@ class SearchViewModel: ObservableObject {
     /// Runs the searches the current mode calls for (Places: Google Places + keywords; People: users).
     private func performSearch(query: String) async {
         guard !Task.isCancelled else { return }
+        cancelKeywordPagination()
         let plan = SearchPlan.make(mode: mode, query: query)
 
         // Places mode: serve cached place results instantly, still refreshing keyword matches.
@@ -257,6 +263,7 @@ class SearchViewModel: ObservableObject {
     func selectMode(_ newMode: SearchMode) {
         guard newMode != mode else { return }
         mode = newMode
+        cancelKeywordPagination()
         currentSearchTask?.cancel()
         currentAISearchTask?.cancel()
         aiSuggestionsViewModel.clear()
@@ -324,6 +331,7 @@ class SearchViewModel: ObservableObject {
                 offset: 0
             )
 
+            guard !Task.isCancelled else { return }
             matchedKeyword = firstMatch.keyword
 
             // Check if there are more results
@@ -350,7 +358,7 @@ class SearchViewModel: ObservableObject {
 
         isLoadingMoreKeywords = true
 
-        Task {
+        keywordPageTask = Task {
             let bounds = getViewportBounds()
 
             do {
@@ -361,6 +369,7 @@ class SearchViewModel: ObservableObject {
                     offset: keywordSearchOffset
                 )
 
+                guard !Task.isCancelled else { return }
                 // Check if there are more results
                 if places.count > keywordPageSize {
                     keywordResults.append(contentsOf: Array(places.prefix(keywordPageSize)))
@@ -378,46 +387,54 @@ class SearchViewModel: ObservableObject {
                 }
             }
 
+            guard !Task.isCancelled else { return }
             isLoadingMoreKeywords = false
+            keywordPageTask = nil
         }
     }
+
+    /// Cancels pagination so an earlier category cannot append results to a cleared or new search.
+    private func cancelKeywordPagination() {
+        keywordPageTask?.cancel()
+        keywordPageTask = nil
+        isLoadingMoreKeywords = false
+    }
     
-    /// Search for places
+    /// Searches places and applies the response only if this search is still active.
     private func searchPlaces(query: String) async {
         let latitude = locationManager.currentLocation?.coordinate.latitude
         let longitude = locationManager.currentLocation?.coordinate.longitude
-        
-        await withCheckedContinuation { continuation in
+
+        let response: (results: [MesaPlaceSuggestion]?, error: String?) = await withCheckedContinuation { continuation in
             searchService.searchPlaces(
                 query: query,
                 latitude: latitude,
                 longitude: longitude,
-                onResultsUpdated: { [weak self] results in
-                    guard let self = self, self.mode == .places else {
-                        continuation.resume()
-                        return
-                    }
-
-                    self.searchResults = results
-                    self.showNoPlaceFound = results.isEmpty
-                    self.isSearching = false
-                    
-                    // Cache the results
-                    self.searchCache[query] = results
-                    self.limitCacheSize()
-                    
-                    continuation.resume()
+                onResultsUpdated: { results in
+                    continuation.resume(returning: (results: results, error: nil))
                 },
-                onError: { [weak self] error in
-                    self?.searchError = error
-                    self?.showNoPlaceFound = false
-                    self?.isSearching = false
-                    continuation.resume()
+                onError: { error in
+                    continuation.resume(returning: (results: nil, error: error))
                 }
             )
         }
+        guard !Task.isCancelled else { return }
+        if let results = response.results {
+            guard mode == .places else { return }
+            searchResults = results
+            showNoPlaceFound = results.isEmpty
+            isSearching = false
+
+            // Cache the results
+            searchCache[query] = results
+            limitCacheSize()
+        } else {
+            searchError = response.error
+            showNoPlaceFound = false
+            isSearching = false
+        }
     }
-    
+
     /// Searches users and publishes them, dropping the result if the mode or query changed meanwhile.
     private func searchUsers(query: String) async {
         let profiles: [ProfileData]? = await withCheckedContinuation { continuation in

@@ -32,6 +32,8 @@ After any change that affects what a user sees or does (UI, navigation, map beha
 - Need a new identifier? Add `.accessibilityIdentifier("area.element")` in the app (scheme in FEATURE_MAP.md), add it to `A11yID`, and add a row to FEATURE_MAP.md.
 - If the flow needs sign-in, read `ProcessInfo.processInfo.environment["TEST_ACCOUNT_EMAIL"]` and `"TEST_ACCOUNT_PASSWORD"` (CI forwards them with the `TEST_RUNNER_` prefix), throw `XCTSkip("...")` when either is missing, and pass them as `UITEST_EMAIL` and `UITEST_PASSWORD` launch environment values. See `locUITests/testProfileListsAfterSharedFilter` in `locUITests/locUITests.swift`.
 
+- The search regression test `locUITests/testSearchKeywordSuggestions` also erases a completed search to one character, restores it, and clears a slow search before its response arrives (`UITEST_DELAY_PIZZA_SEARCH`, DEBUG only). Its erasure screenshots are named `search-erase-*`.
+
 ## Mapping a vague bug report to UI (worked example)
 Report: "the map didn't reset after leaving a trip".
 1. FEATURE_MAP.md -> "Trips" (trip detail, map overlays, exit). Reach: Tab bar -> Trips -> a trip row -> (trip map) -> close / back / switch tab.

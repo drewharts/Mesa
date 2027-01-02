@@ -51,6 +51,9 @@ final class locUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["UITEST_EMAIL"] = email
         app.launchEnvironment["UITEST_PASSWORD"] = password
+        if env["SEARCH_DELAY_PIZZA"] == "1" {
+            app.launchEnvironment["UITEST_DELAY_PIZZA_SEARCH"] = "1"
+        }
         app.launch()
         defer { app.terminate() }
 
@@ -156,6 +159,65 @@ final class locUITests: XCTestCase {
             app.buttons[A11yID.Search.cancel].tap()
             XCTAssertTrue(mapSearch.waitForExistence(timeout: 10))
         }
+
+        checkErasingSearch(app, mapSearch: mapSearch, expectFixed: env["SEARCH_ERASE_EXPECT_FIXED"] == "1")
+    }
+
+    /// Erases a completed search one character at a time and records the resulting screen.
+    private func checkErasingSearch(_ app: XCUIApplication, mapSearch: XCUIElement, expectFixed: Bool) {
+        attachSearchScreenshot(app, "search-erase-01-map")
+        mapSearch.tap()
+        let field = app.textFields[A11yID.Search.field]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "Search field should open")
+        attachSearchScreenshot(app, "search-erase-02-open")
+
+        field.tap()
+        field.typeText("tea")
+        let nearby = app.buttons[A11yID.Search.nearbyToggle]
+        XCTAssertTrue(nearby.waitForExistence(timeout: 30), "Searching for tea should show its nearby category")
+        Thread.sleep(forTimeInterval: 1)
+        attachSearchScreenshot(app, "search-erase-03-results")
+
+        let delete = XCUIKeyboardKey.delete.rawValue
+        field.typeText(delete + delete)
+        XCTAssertEqual(field.value as? String, "t")
+        Thread.sleep(forTimeInterval: 2)
+        attachSearchScreenshot(app, "search-erase-04-one-character")
+        print("SEARCH_ERASE_RESULT oneCharacterNearby=" + String(nearby.exists))
+        if expectFixed {
+            XCTAssertFalse(nearby.exists, "Erasing the search to one character should remove the previous category")
+            XCTAssertTrue(app.staticTexts["Search for places"].exists, "One character should show the initial search prompt")
+        }
+
+        field.typeText("ea")
+        XCTAssertEqual(field.value as? String, "tea")
+        XCTAssertTrue(nearby.waitForExistence(timeout: 30), "Completing the query again should restore results")
+        Thread.sleep(forTimeInterval: 1)
+        attachSearchScreenshot(app, "search-erase-05-restored")
+
+        field.typeText(delete + delete + delete)
+        Thread.sleep(forTimeInterval: 2)
+        attachSearchScreenshot(app, "search-erase-06-cleared")
+        XCTAssertFalse(nearby.exists, "Clearing the search should remove the previous category")
+
+        if ProcessInfo.processInfo.environment["SEARCH_DELAY_PIZZA"] == "1" {
+            field.typeText("pizza")
+            Thread.sleep(forTimeInterval: 2)
+            attachSearchScreenshot(app, "search-erase-07-loading")
+            field.typeText(String(repeating: delete, count: 5))
+            Thread.sleep(forTimeInterval: 16)
+            attachSearchScreenshot(app, "search-erase-08-after-late-response")
+            let stale = app.staticTexts["Places"].exists || nearby.exists
+            print("SEARCH_ERASE_LATE_RESULT stale=" + String(stale) + " field=" + String(describing: field.value))
+            if expectFixed {
+                XCTAssertFalse(stale, "A search response arriving after clearing should not restore old results")
+            }
+        }
+
+        app.buttons[A11yID.Search.cancel].tap()
+        XCTAssertTrue(mapSearch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        attachSearchScreenshot(app, "search-erase-09-cancelled")
     }
 
     /// Returns whether an element is fully visible above the keyboard.
