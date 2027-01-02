@@ -379,37 +379,6 @@ struct MapView: View {
                 isCreatePlacePopupActive = newValue
             }
             
-            // Visible Places Button
-            VStack {
-                HStack {
-                    Button(action: {
-                        showVisiblePlacesPopup = true
-                    }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "map")
-                                .font(.system(size: 14, weight: .medium))
-                            Text("Places here")
-                                .font(.system(size: 14, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(.ultraThinMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: 20))
-                        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.gray.opacity(0.3), lineWidth: 1))
-                        .shadow(radius: 4)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("Places here")
-                    }
-                    .accessibilityIdentifier("map.placesHere")
-                    .padding(.leading, 20)
-                    .padding(.top, 70) // Position below top safe area
-                    Spacer()
-                }
-                Spacer()
-            }
-
             // Tap-to-discover overlay
             tapDiscoveryOverlay
         }
@@ -474,6 +443,9 @@ struct MapView: View {
                     currentUserPhotoUrl: profile.user?.profilePhotoURL
                 )
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .showPlacesHere)) { _ in
+            showVisiblePlacesPopup = true
         }
         .sheet(isPresented: $showVisiblePlacesPopup) {
             VisiblePlacesPopupView(mapRegion: currentMapRegion)

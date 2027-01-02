@@ -274,7 +274,7 @@ jobs:
           MESA_TEST_WITHOUT_BUILDING: "1"
           TEST_RUNNER_TEST_ACCOUNT_EMAIL: ${{ secrets.TEST_ACCOUNT_EMAIL }}
           TEST_RUNNER_TEST_ACCOUNT_PASSWORD: ${{ secrets.TEST_ACCOUNT_PASSWORD }}
-          TEST_RUNNER_INVIEW_PHASE: before
+          TEST_RUNNER_INVIEW_PHASE: after
         run: bash ci/run_ui_tests.sh locUITests/testMapInViewPlacesButton inview "${{ steps.setup.outputs.simulator-id }}"
       - name: Failing UI tests
         if: ${{ !cancelled() && env.RUN_UI == 'true' && (steps.signed_out.outcome == 'failure' || steps.signed_in.outcome == 'failure' || steps.pin_tap.outcome == 'failure' || steps.voice_review.outcome == 'failure' || steps.search_keyword.outcome == 'failure' || steps.travel_time.outcome == 'failure' || steps.profile_lists.outcome == 'failure' || steps.inview.outcome == 'failure') }}

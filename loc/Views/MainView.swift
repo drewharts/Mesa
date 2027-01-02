@@ -689,7 +689,7 @@ struct MainView: View {
     /// Presents the city discovery sheet on the user's first visit to the map.
     private func presentDiscoverySheetIfNeeded(location: CLLocation?) {
         // Fresh finds is no longer auto-presented on launch or after updates;
-        // it lives only behind the ✨ map button.
+        // it lives on the Explore tab's Fresh finds card.
         UserDefaults.standard.set(true, forKey: "hasSeenDiscoverySheet")
     }
 
@@ -703,9 +703,9 @@ struct MainView: View {
                             Analytics.track(.navTapped, ["item": "search", "from": "map"])
                             showSearchPage = true
                         },
-                        onFreshFindsTap: {
-                            Analytics.track(.navTapped, ["item": "fresh_finds", "from": "map"])
-                            PresentationService.shared.present(.freshFinds)
+                        onPlacesHereTap: {
+                            Analytics.track(.navTapped, ["item": "places_here", "from": "map"])
+                            NotificationCenter.default.post(name: .showPlacesHere, object: nil)
                         }
                     )
                     Spacer()
