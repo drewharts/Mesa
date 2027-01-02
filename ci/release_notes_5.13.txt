@@ -1,0 +1,8 @@
+- See Resy tables right on a place page or from a Tables button on list tiles, with every open time, its seating type, and early and late slots
+- Hold Write a Review to record a voice review, then tap Accept to post it
+- Find a table shows the first results sooner and checks places in the order your list shows them
+- Searching "bar" now suggests bars, and "tea" suggests tea
+- If you open a place before your location loads, its travel time now appears as soon as your location arrives
+- The two Explore cards are the same height and show their full subtitles, and the Google Maps import field shows a gray example link
+- Choosing Shared while searching your lists no longer hides your other lists on Profile
+- Expanding nearby results in search closes the keyboard so you can see the places
