@@ -366,3 +366,105 @@ extension locUITests {
         add(attachment)
     }
 }
+
+extension locUITests {
+    /// Records the map's top-right button: the Fresh finds sparkles (before) or "Places here" (after).
+    /// INVIEW_PHASE=before taps the sparkles button; otherwise it opens the Places in View sheet,
+    /// reopens it after moving the map, and checks the sparkles button is gone.
+    func testMapInViewPlacesButton() throws {
+        continueAfterFailure = false
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["TEST_ACCOUNT_EMAIL"], !email.isEmpty,
+              let password = env["TEST_ACCOUNT_PASSWORD"], !password.isEmpty else {
+            throw XCTSkip("TEST_ACCOUNT_EMAIL / TEST_ACCOUNT_PASSWORD not set")
+        }
+        let before = env["INVIEW_PHASE"] == "before"
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_EMAIL"] = email
+        app.launchEnvironment["UITEST_PASSWORD"] = password
+        app.launch()
+        defer { app.terminate() }
+
+        let mapSearch = app.descendants(matching: .any).matching(identifier: A11yID.Search.mapBar).firstMatch
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline {
+            if mapSearch.exists && mapSearch.isHittable { break }
+            for id in ["onboarding.suggested.done", "onboarding.contacts.decline", "import.photos.tooltip.dismiss", "import.cancel"] {
+                let button = app.descendants(matching: .any).matching(identifier: id).firstMatch
+                if button.exists && button.isHittable { button.tap() }
+            }
+            for label in ["Not Now", "Skip", "Later", "Done", "Maybe Later"] {
+                let button = app.buttons[label]
+                if button.exists && button.isHittable { button.tap() }
+            }
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow While Using App"]
+            if allow.exists { allow.tap() }
+            sleep(2)
+        }
+        guard mapSearch.waitForExistence(timeout: 10) else {
+            attachInViewScreenshot(app, "inview-failure-map")
+            XCTFail("Map search bar did not appear")
+            return
+        }
+        sleep(6) // let pins load
+
+        if before {
+            let sparkles = app.descendants(matching: .any).matching(identifier: "map.freshFinds").firstMatch
+            XCTAssertTrue(sparkles.waitForExistence(timeout: 10), "Fresh finds sparkles button missing")
+            attachInViewScreenshot(app, "inview-before-01-map")
+            sparkles.tap()
+            let title = app.staticTexts["Fresh finds"].firstMatch
+            _ = title.waitForExistence(timeout: 15)
+            sleep(3)
+            attachInViewScreenshot(app, "inview-before-02-sparkles-fresh-finds")
+            return
+        }
+
+        let placesHere = app.descendants(matching: .any).matching(identifier: "map.placesHere").firstMatch
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "map.freshFinds").firstMatch.exists,
+                       "Sparkles button should be gone from the map")
+        guard placesHere.waitForExistence(timeout: 10) else {
+            attachInViewScreenshot(app, "inview-failure-no-button")
+            XCTFail("Places here button missing from the map top bar")
+            return
+        }
+        XCTAssertTrue(placesHere.isHittable, "Places here button should be tappable")
+        attachInViewScreenshot(app, "inview-after-01-map")
+
+        placesHere.tap()
+        let sheetTitle = app.staticTexts["Places in View"].firstMatch
+        XCTAssertTrue(sheetTitle.waitForExistence(timeout: 15), "Places in View sheet did not open")
+        sleep(5)
+        attachInViewScreenshot(app, "inview-after-02-sheet")
+
+        // Dismiss by swiping the sheet down.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        if !sheetTitle.waitForNonExistence(timeout: 5) {
+            app.swipeDown(velocity: .fast)
+            _ = sheetTitle.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertTrue(placesHere.waitForExistence(timeout: 10), "Map controls did not return after closing the sheet")
+        sleep(1)
+        attachInViewScreenshot(app, "inview-after-03-closed")
+
+        // Move the map, then reopen: the sheet lists the places in the new view.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.55))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.40))
+        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(5)
+        attachInViewScreenshot(app, "inview-after-04-map-moved")
+        placesHere.tap()
+        XCTAssertTrue(sheetTitle.waitForExistence(timeout: 15), "Places in View sheet did not reopen")
+        sleep(5)
+        attachInViewScreenshot(app, "inview-after-05-sheet-after-move")
+    }
+
+    /// Attaches an in-view places flow screenshot that survives passing runs.
+    private func attachInViewScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
